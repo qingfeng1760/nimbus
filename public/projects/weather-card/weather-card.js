@@ -150,11 +150,12 @@
     ui.card.hidden = name !== 'ready';
   }
 
-  function showError(title, text, onRetry) {
+  function showError(title, text, onRetry, retryLabel) {
     setHint('');
     ui.errorTitle.textContent = title;
     ui.errorText.textContent = text;
     retryAction = typeof onRetry === 'function' ? onRetry : null;
+    ui.retry.textContent = retryLabel || '重试';
     ui.retry.hidden = !retryAction;
     setState('error');
   }
@@ -327,6 +328,23 @@
 
   /* ---------- 定位：先同意，再取一次坐标 ---------- */
 
+  var LOCATION_DENIED_TITLE = '浏览器已禁止本站定位';
+  var LOCATION_DENIED_TEXT = '网页的定位请求被浏览器拦下了，所以没有弹授权框。请点地址栏左侧的锁或设置图标 → 权限 → 位置信息，把本站改成“允许”；也可以到浏览器设置 → 网站设置 → 位置信息里允许本站，然后点“我已允许，重试”。不想改权限就继续用城市搜索。';
+
+  /* 浏览器站点权限：granted / prompt / denied / unknown（老浏览器不支持查询）。
+   * 被记住拒绝（denied）时 getCurrentPosition 不会再触发授权弹窗，重试必须引导去改站点权限。 */
+  function geolocationPermission() {
+    try {
+      if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+        return navigator.permissions.query({ name: 'geolocation' }).then(
+          function (status) { return status && status.state ? status.state : 'unknown'; },
+          function () { return 'unknown'; }
+        );
+      }
+    } catch (e) { /* 忽略：按未知状态继续走原来的定位流程 */ }
+    return Promise.resolve('unknown');
+  }
+
   function openConsent() {
     if (typeof ui.consent.showModal === 'function') {
       if (!ui.consent.open) ui.consent.showModal();
@@ -342,11 +360,28 @@
 
   function locationFailed(err) {
     var code = err && typeof err.code === 'number' ? err.code : 0;
+    if (code === 1) {
+      /* 没有授权弹窗、直接被拒：先查站点权限，区分“浏览器记住了不允许”与普通拒绝。
+       * 重试统一重新检查权限，权限被记住拒绝时不会反复弹一个没用的同意框。 */
+      geolocationPermission().then(function (state) {
+        if (state === 'denied') {
+          showError(LOCATION_DENIED_TITLE, LOCATION_DENIED_TEXT, onLocateClick, '我已允许，重试');
+        } else {
+          showError(
+            '没能拿到你的位置',
+            '浏览器没有允许本页使用位置。请再点一次重试并在浏览器弹窗里选“允许”；如果一直没有弹窗，就点地址栏左侧的锁或设置图标 → 权限 → 位置信息 → 允许。也可以直接用城市搜索。',
+            onLocateClick,
+            '我已允许，重试'
+          );
+        }
+        ui.input.focus();
+      });
+      return;
+    }
     var text = '暂时拿不到你的位置，请使用城市搜索。';
-    if (code === 1) text = '你拒绝了定位授权，请使用城市搜索；也可以在浏览器设置里允许后重试。';
-    else if (code === 2) text = '暂时无法确定你的位置（信号或定位服务不可用），请使用城市搜索。';
+    if (code === 2) text = '暂时无法确定你的位置（信号或定位服务不可用），请使用城市搜索。';
     else if (code === 3) text = '定位超时了（10 秒内没有结果），请使用城市搜索。';
-    showError('没能拿到你的位置', text, function () { openConsent(); });
+    showError('没能拿到你的位置', text, onLocateClick);
     ui.input.focus();
   }
 
@@ -386,7 +421,14 @@
       return;
     }
     setHint('');
-    openConsent();
+    geolocationPermission().then(function (state) {
+      if (state === 'denied') {
+        showError(LOCATION_DENIED_TITLE, LOCATION_DENIED_TEXT, onLocateClick, '我已允许，重试');
+        ui.input.focus();
+        return;
+      }
+      openConsent();
+    });
   }
 
   /* ---------- 页面隐藏时暂停动效 ---------- */

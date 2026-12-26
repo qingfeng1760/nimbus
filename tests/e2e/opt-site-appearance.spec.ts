@@ -342,4 +342,79 @@ test.describe('S2 天气定位城市名', () => {
     await expect(page.locator('#w-city')).not.toHaveText('—')
     await context.close()
   })
+
+  test('站点定位权限被记住拒绝：明确指引，改成允许后可重试恢复', async ({ browser }) => {
+    const context = await browser.newContext({ baseURL: BASE })
+    const page = await context.newPage()
+    // 模拟“站点权限被浏览器记住为拒绝”：查询返回 denied，直接定位报 code 1（不会再弹授权框）
+    await page.addInitScript(() => {
+      const w = window as unknown as { __geoState: string }
+      w.__geoState = 'denied'
+      Object.defineProperty(navigator, 'permissions', {
+        configurable: true,
+        value: { query: async () => ({ state: w.__geoState }) },
+      })
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition: (
+            ok: (pos: { coords: { latitude: number; longitude: number } }) => void,
+            fail: (err: { code: number; message: string }) => void,
+          ) => {
+            if (w.__geoState === 'granted') {
+              ok({ coords: { latitude: 30.2741, longitude: 120.1551 } })
+            } else {
+              fail({ code: 1, message: 'User denied Geolocation' })
+            }
+          },
+        },
+      })
+    })
+    const weatherRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/weather')) weatherRequests.push(request.url())
+    })
+    await page.route('**/api/weather**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          place: { name: '杭州市', admin1: '浙江省' },
+          current: {
+            time: '2026-12-25T12:00',
+            temperature: 8,
+            apparentTemperature: 6,
+            humidity: 50,
+            windSpeed: 3,
+            weatherCode: 0,
+            isDay: 1,
+          },
+          fetchedAt: new Date().toISOString(),
+        }),
+      }),
+    )
+    await page.goto(WEATHER)
+
+    await page.locator('#locate-btn').click()
+    await expect(page.locator('#board')).toHaveAttribute('data-state', 'error')
+    await expect(page.locator('#error-title')).toHaveText('浏览器已禁止本站定位')
+    await expect(page.locator('#error-text')).toContainText('位置信息')
+    await expect(page.locator('#error-text')).toContainText('我已允许，重试')
+    await expect(page.locator('#retry-btn')).toHaveText('我已允许，重试')
+    // 被记住拒绝时不应再弹一个没用的页面内同意框
+    await expect(page.locator('#consent')).not.toHaveAttribute('open', '')
+    expect(weatherRequests).toEqual([])
+
+    // 在浏览器设置里改成允许后，重试 → 页面同意 → 定位 → 天气就绪
+    await page.evaluate(() => {
+      ;(window as unknown as { __geoState: string }).__geoState = 'granted'
+    })
+    await page.locator('#retry-btn').click()
+    await expect(page.locator('#consent')).toHaveAttribute('open', '')
+    await page.locator('#consent-accept').click()
+    await expect(page.locator('#board')).toHaveAttribute('data-state', 'ready')
+    await expect(page.locator('#w-city')).toHaveText('杭州市')
+    expect(weatherRequests.some((url) => url.includes('/api/weather?lat=30.27&lon=120.16'))).toBe(true)
+    await context.close()
+  })
 })
