@@ -2,6 +2,9 @@
 
 淡蓝 + 白的个人作品集站点：访客直接看图墙，点进去就是真实站点；需要时用账号密码登录，登录后可以收藏作品、改密码。构建期静态渲染 + 少量动态页面，面向 2C4G 单机部署。
 
+[![CI](https://github.com/qingfeng1760/nimbus/actions/workflows/ci.yml/badge.svg)](https://github.com/qingfeng1760/nimbus/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 - 线上：<https://nimbus.icu>
 - 协议：[MIT](LICENSE)
 
