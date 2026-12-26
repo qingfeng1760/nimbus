@@ -694,6 +694,8 @@ a.info-value:hover{color:var(--brand-text)}
 /* 待验证面板：隐藏登录面板，让卡片高度贴合内容（否则被更高的登录表单撑出空白） */
 .auth-card[data-pending="1"] .auth-panel--login{display:none}
 .auth-card[data-pending="1"] .auth-sub{overflow-wrap:anywhere}
+/* 待验证面板：“没收到？”提示与“重新发送”按钮之间留出间隔 */
+.pending-hint{margin-bottom:18px}
 @media (max-width:1023px){
   /* 待验证面板变矮后不要再垂直居中，否则上方空一大片 */
   .auth-right:has(.auth-card[data-pending="1"]){justify-content:flex-start}

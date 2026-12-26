@@ -407,7 +407,7 @@ export function AuthView() {
                     <>
                       <h2 className="auth-title">{t('register.pendingTitle')}</h2>
                       <p className="auth-sub">{tf('register.pendingBody', { email: pendingEmail })}</p>
-                      <p className="field-hint">{t('register.pendingHint')}</p>
+                      <p className="field-hint pending-hint">{t('register.pendingHint')}</p>
                       {errorElement}
                       <button
                         className="btn btn-primary btn-lg btn-block"
