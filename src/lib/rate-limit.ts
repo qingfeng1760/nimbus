@@ -63,6 +63,10 @@ export const LIMITS = {
   /** 验证/重发的 IP 维度 */
   verifyIp: [{ limit: 10, windowMs: 60_000 }, { limit: 60, windowMs: 3600_000 }],
   resendIp: [{ limit: 5, windowMs: 3600_000 }, { limit: 10, windowMs: 24 * 3600_000 }],
+  /** 找回密码：IP 与目标邮箱双维度 */
+  forgotIp: [{ limit: 5, windowMs: 3600_000 }, { limit: 10, windowMs: 24 * 3600_000 }],
+  forgotEmail: [{ limit: 3, windowMs: 3600_000 }, { limit: 6, windowMs: 24 * 3600_000 }],
+  resetIp: [{ limit: 10, windowMs: 60_000 }, { limit: 60, windowMs: 3600_000 }],
   /** 雾岛留言：同一用户 10s 1 条、60s 3 条、1h 20 条。 */
   guestbookUser: [
     { limit: 1, windowMs: 10_000 },

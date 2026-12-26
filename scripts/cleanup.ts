@@ -12,9 +12,10 @@ async function main() {
   const db = await getDb()
   const sessions = await db.execute(sql`delete from sessions where expires_at < now()`)
   const signups = await db.execute(sql`delete from pending_signups where expires_at < now()`)
+  const resets = await db.execute(sql`delete from password_reset_tokens where expires_at < now()`)
   const audits = await db.execute(sql`delete from audit_logs where created_at < now() - interval '90 days'`)
   console.log(
-    `✓ 清理完成：会话 ${sessions.count ?? 0} 行，过期待验证注册 ${signups.count ?? 0} 行，审计 ${audits.count ?? 0} 行`,
+    `✓ 清理完成：会话 ${sessions.count ?? 0} 行，过期待验证注册 ${signups.count ?? 0} 行，过期重置令牌 ${resets.count ?? 0} 行，审计 ${audits.count ?? 0} 行`,
   )
   await closeDb()
 }

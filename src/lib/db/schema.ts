@@ -70,6 +70,27 @@ export const pendingSignups = pgTable(
   ],
 )
 
+/**
+ * password_reset_tokens：找回密码的一次性令牌。
+ * 只存 sha256(token)；30 分钟有效；用后删；同一用户最多一条（新请求覆盖旧链接）。
+ */
+export const passwordResetTokens = pgTable(
+  'password_reset_tokens',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: bigint('user_id', { mode: 'number' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: char('token_hash', { length: 64 }).notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('password_reset_user_idx').on(t.userId),
+    index('password_reset_expiry_idx').on(t.expiresAt),
+  ],
+)
+
 /** sessions：只存 sha256(token)，不存明文。 */
 export const sessions = pgTable(
   'sessions',
@@ -197,6 +218,7 @@ export const mintTasks = pgTable(
 export const schema = {
   users,
   pendingSignups,
+  passwordResetTokens,
   sessions,
   favorites,
   auditLogs,

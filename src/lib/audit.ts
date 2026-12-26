@@ -6,6 +6,8 @@ export type AuditAction =
   | 'register'
   | 'register_pending'
   | 'email_verified'
+  | 'password_reset_requested'
+  | 'password_reset'
   | 'login_success'
   | 'login_fail'
   | 'password_change'

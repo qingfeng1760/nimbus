@@ -107,7 +107,7 @@ curl -fsS https://<your-domain>/healthz
 
 ## 9. 发信（Resend）
 
-注册需要发验证邮件，没有发信配置时生产环境注册接口会返回 `MAIL_NOT_CONFIGURED`。
+注册验证与找回密码都需要发信；没有发信配置时生产环境注册接口会返回 `MAIL_NOT_CONFIGURED`。
 
 1. 在 Resend 建账号，添加并验证域名（如 `nimbus.icu`），它会给出三条 DNS 记录：
    - SPF：`TXT` `v=spf1 include:amazonses.com ~all`（以控制台实际值为准）
@@ -122,6 +122,6 @@ MAIL_FROM=Nimbus <no-reply@your-domain>
 MAIL_REPLY_TO=you@example.com
 ```
 
-4. 重启服务：`sudo systemctl restart nimbus`；用 `pnpm user:reset` 之外的方式自测一次注册，确认能收到信。
+4. 重启服务：`sudo systemctl restart nimbus`；自测一次注册验证，再用登录页“忘记密码？”测一次找回密码，确认两封都能收到。
 
 注意：新域名冷启动容易被判垃圾邮件，DMARC 先用 `p=none` 跑几天观察，再考虑加严。

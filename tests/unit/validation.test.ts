@@ -15,6 +15,7 @@ import {
   passwordChangeSchema,
   passwordSchema,
   registerSchema,
+  resetPasswordSchema,
   tideNoteCreateSchema,
   tideNoteUpdateSchema,
   usernameKey,
@@ -100,6 +101,14 @@ describe('registerSchema / loginSchema', () => {
         registerSchema.safeParse({ username: 'nova', email: bad, password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' }).success,
       ).toBe(false)
     }
+  })
+  it('resetPasswordSchema 校验 token 格式、新密码强度与确认一致', () => {
+    const token = 'A'.repeat(43)
+    expect(resetPasswordSchema.safeParse({ token, password: 'NewPassw0rd', confirm: 'NewPassw0rd' }).success).toBe(true)
+    expect(resetPasswordSchema.safeParse({ token: 'short', password: 'NewPassw0rd', confirm: 'NewPassw0rd' }).success).toBe(false)
+    expect(resetPasswordSchema.safeParse({ token: token + '!', password: 'NewPassw0rd', confirm: 'NewPassw0rd' }).success).toBe(false)
+    expect(resetPasswordSchema.safeParse({ token, password: '12345678', confirm: '12345678' }).success).toBe(false)
+    expect(resetPasswordSchema.safeParse({ token, password: 'NewPassw0rd', confirm: 'NewPassw0rd2' }).success).toBe(false)
   })
   it('登录账号超长直接校验失败', () => {
     expect(loginSchema.safeParse({ username: 'a'.repeat(200), password: 'x' }).success).toBe(false)

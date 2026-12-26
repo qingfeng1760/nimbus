@@ -482,6 +482,10 @@ a.info-value:hover{color:var(--brand-text)}
 .verify-text{color:var(--text-muted);font-size:14px;line-height:1.7;margin:0 0 20px}
 .verify-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .verify-card .form-error{margin:0 0 20px}
+.verify-card form{text-align:left}
+.verify-card .verify-text{text-align:center}
+.verify-field{margin-bottom:14px}
+.verify-card .auth-switch{text-align:center}
 
 /* 我的 */
 .profile{display:flex;align-items:center;gap:20px;margin-bottom:24px}

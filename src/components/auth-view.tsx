@@ -391,8 +391,8 @@ export function AuthView() {
                   </p>
                   <p className="auth-note">
                     {t('login.forgot')}
-                    <Link className="link" href="/contact">
-                      {t('login.forgotContact')}
+                    <Link className="link" href="/forgot-password">
+                      {t('login.forgotFind')}
                     </Link>
                   </p>
                 </form>

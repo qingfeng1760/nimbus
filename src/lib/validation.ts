@@ -66,15 +66,31 @@ export const registerSchema = z
     }
   })
 
-/** 邮箱验证链接里的 token（base64url，43 字符）。 */
-export const verifyEmailSchema = z.object({
-  token: z.string().min(20).max(128).regex(/^[A-Za-z0-9_-]+$/, '链接参数无效'),
-})
+/** 邮件链接里的 token（base64url，43 字符）。 */
+const mailTokenSchema = z.string().min(20).max(128).regex(/^[A-Za-z0-9_-]+$/, '链接参数无效')
+
+export const verifyEmailSchema = z.object({ token: mailTokenSchema })
 
 /** 重发验证邮件：只接受邮箱，响应统一，不区分是否存在。 */
 export const resendVerificationSchema = z.object({
   email: emailSchema,
 })
+
+/** 申请找回密码：只接受邮箱，响应统一，不区分是否存在。 */
+export const forgotPasswordSchema = z.object({ email: emailSchema })
+
+/** 用链接里的 token 设置新密码。 */
+export const resetPasswordSchema = z
+  .object({
+    token: mailTokenSchema,
+    password: passwordSchema,
+    confirm: z.string().max(64),
+  })
+  .superRefine((data, ctx) => {
+    if (data.password !== data.confirm) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['confirm'], message: '两次输入的密码不一致' })
+    }
+  })
 
 export const loginSchema = z.object({
   username: z.string().trim().min(1).max(64),

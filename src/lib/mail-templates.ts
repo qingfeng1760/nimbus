@@ -52,6 +52,31 @@ export function alreadyRegisteredMail(options: { to: string; username: string; l
   }
 }
 
+export function passwordResetMail(options: { to: string; username: string; link: string }): MailMessage {
+  const { to, username, link } = options
+  return {
+    to,
+    subject: '重置你的 Nimbus 密码',
+    text: [
+      `${username}，你好：`,
+      '',
+      '点下面的链接设置新密码（30 分钟内有效，只能用一次）：',
+      link,
+      '',
+      '点开链接后，你现有的登录会话会被全部退出；不是你本人操作的话，忽略这封信，密码不会改变。',
+      '',
+      FOOTER,
+    ].join('\n'),
+    html: [
+      `<p>${escapeHtml(username)}，你好：</p>`,
+      '<p>点下面的链接设置新密码（30 分钟内有效，只能用一次）：</p>',
+      `<p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>`,
+      '<p style="color:#666">点开链接后，你现有的登录会话会被全部退出；不是你本人操作的话，忽略这封信，密码不会改变。</p>',
+      `<p style="color:#999;font-size:12px">${FOOTER}</p>`,
+    ].join('\n'),
+  }
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')

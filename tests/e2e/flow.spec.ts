@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { waitForVerificationPath } from './helpers/mail'
+import { waitForResetPath, waitForVerificationPath } from './helpers/mail'
 
 async function login(page: Page, username: string, password: string) {
   await page.locator('#loginAccount').fill(username)
@@ -116,6 +116,51 @@ test('注册（条款勾选门禁）→ 自动登录 → 退出确认 → 游客
 
   await page.locator('.capsule .avatar').click()
   await expect(page).toHaveURL(/\/login\?next=%2Fme/)
+})
+
+test('找回密码：邮件链接改密 → 旧会话失效 → 新密码可登录', async ({ page }) => {
+  const username = `rst_${Date.now().toString(36)}`
+  const email = `${username}@example.com`
+  const oldPassword = 'E2eOldPassw0rd1'
+  const newPassword = 'E2eNewPassw0rd2'
+
+  // 登录页的“忘记密码？”入口（未登录时可见）
+  await page.goto('/login')
+  await page.getByRole('link', { name: '找回密码' }).click()
+  await expect(page).toHaveURL(/\/forgot-password$/)
+
+  await page.goto('/login?mode=register')
+  await page.fill('#registerAccount', username)
+  await page.fill('#registerEmail', email)
+  await page.fill('#registerPassword', oldPassword)
+  await page.fill('#registerConfirm', oldPassword)
+  await page.check('#registerAgree')
+  await page.locator('.auth-panel--register button[type=submit]').click()
+  await expect(page.getByText('去邮箱完成验证')).toBeVisible()
+  const { path: verifyPath } = await waitForVerificationPath(email)
+  await page.goto(verifyPath)
+  await expect(page).toHaveURL(/\/me$/)
+
+  // 此时仍带着旧会话 cookie，直接去找回密码
+  await page.goto('/forgot-password')
+  await page.fill('#forgotEmail', email)
+  await page.getByRole('button', { name: '发送重置邮件' }).click()
+  await expect(page.getByText('去邮箱查收')).toBeVisible()
+
+  const { path: resetPath } = await waitForResetPath(email)
+  await page.goto(resetPath)
+  await page.fill('#resetPassword', newPassword)
+  await page.fill('#resetConfirm', newPassword)
+  await page.getByRole('button', { name: '设置新密码' }).click()
+  await expect(page.getByText('密码已更新')).toBeVisible()
+
+  // 旧会话已被吊销：直接访问 /me 会被送回登录页
+  await page.goto('/me')
+  await expect(page).toHaveURL(/\/login\?next=%2Fme$/)
+  await login(page, username, oldPassword)
+  await expect(page.locator('#authError')).toContainText('账号或密码不正确')
+  await login(page, username, newPassword)
+  await expect(page).toHaveURL(/\/me$/)
 })
 
 test('未登录访问 /me → 登录页 → 登录后回到 /me', async ({ page }) => {

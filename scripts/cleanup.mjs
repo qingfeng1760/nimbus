@@ -15,9 +15,10 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} })
 async function main() {
   const sessions = await sql`delete from sessions where expires_at < now()`
   const signups = await sql`delete from pending_signups where expires_at < now()`
+  const resets = await sql`delete from password_reset_tokens where expires_at < now()`
   const audits = await sql`delete from audit_logs where created_at < now() - interval '90 days'`
   console.log(
-    `✓ 清理完成：会话 ${sessions.count ?? 0} 行，过期待验证注册 ${signups.count ?? 0} 行，审计 ${audits.count ?? 0} 行`,
+    `✓ 清理完成：会话 ${sessions.count ?? 0} 行，过期待验证注册 ${signups.count ?? 0} 行，过期重置令牌 ${resets.count ?? 0} 行，审计 ${audits.count ?? 0} 行`,
   )
 }
 

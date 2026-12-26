@@ -4,7 +4,7 @@
  * 用法：BASE_URL=http://127.0.0.1:3100 node tests/api.mjs
  * 前提：服务已启动，TRUST_PROXY=1（脚本用 X-Real-IP 隔离限流），数据库已迁移，
  *       并设置 MAIL_CAPTURE_DIR（注册验证邮件只写文件，脚本从文件里取验证链接）。
- * 覆盖：注册（待验证）/邮箱验证/登录/退出/会话/收藏/改密、CSRF、限流、锁定、错误结构与安全头。
+ * 覆盖：注册（待验证）/邮箱验证/找回密码/登录/退出/会话/收藏/改密、CSRF、限流、锁定、错误结构与安全头。
  */
 import { readFile, readdir } from 'node:fs/promises'
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:3100').replace(/\/$/, '')
@@ -222,6 +222,61 @@ async function main() {
     check('未带 cookie 时不应返回该用户', !me.text.includes('passwordHash'))
     const forged = await call('GET', '/api/auth/me', { jar: { sid: 'forged-token' } })
     check('伪造 sid → 401', forged.res.status === 401)
+  }
+
+  section('找回密码（邮件链接改密）')
+  {
+    // 独立账号，避免影响后面依赖 alice 会话的用例
+    const carol = await registerVerified('pwdreset', 'CarolPassw0rd1')
+    const otherDevice = await call('POST', '/api/auth/login', {
+      body: { username: carol.username, password: carol.password },
+      ip: freshIp(),
+    })
+    check('改密前另一设备可登录 → 200', otherDevice.res.status === 200)
+
+    const before = (await readdir(MAIL_DIR).catch(() => [])).length
+    const unknown = await call('POST', '/api/auth/forgot-password', { body: { email: mailAddress('nobody') } })
+    check('申请找回对未知邮箱统一 202（防枚举）', unknown.res.status === 202)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    check('未知邮箱不发信', (await readdir(MAIL_DIR).catch(() => [])).length === before)
+
+    const apply = await call('POST', '/api/auth/forgot-password', { body: { email: carol.email } })
+    check('申请找回对已注册邮箱 → 202', apply.res.status === 202)
+    const mail = await waitForMail(carol.email)
+    check('重置邮件已发出且标题正确', mail.subject.includes('重置'))
+    const resetLink = mail.text.match(/https?:\/\/\S+?\/reset-password\?token=[A-Za-z0-9_-]+/)?.[0]
+    const resetToken = resetLink ? new URL(resetLink).searchParams.get('token') : null
+    check('邮件正文含 reset-password 链接', Boolean(resetLink))
+
+    const weak = await call('POST', '/api/auth/reset-password', {
+      body: { token: resetToken, password: '12345678', confirm: '12345678' },
+    })
+    check('新密码不合规 → 400 VALIDATION_ERROR', weak.res.status === 400 && weak.json?.error?.code === 'VALIDATION_ERROR')
+    const mismatch = await call('POST', '/api/auth/reset-password', {
+      body: { token: resetToken, password: 'CarolPassw0rd2', confirm: 'CarolPassw0rd3' },
+    })
+    check('两次密码不一致 → 400', mismatch.res.status === 400)
+
+    const resetOk = await call('POST', '/api/auth/reset-password', {
+      body: { token: resetToken, password: 'CarolPassw0rd2', confirm: 'CarolPassw0rd2' },
+    })
+    check('用链接设置新密码 → 200', resetOk.res.status === 200 && resetOk.json?.ok === true)
+
+    const oldSession = await call('GET', '/api/auth/me', { jar: carol.jar })
+    check('改密后旧会话失效 → 401', oldSession.res.status === 401)
+    const oldLogin = await call('POST', '/api/auth/login', { body: { username: carol.username, password: 'CarolPassw0rd1' } })
+    check('旧密码不能再登录 → 401', oldLogin.res.status === 401)
+    const newLogin = await call('POST', '/api/auth/login', { body: { username: carol.username, password: 'CarolPassw0rd2' } })
+    check('新密码可以登录 → 200', newLogin.res.status === 200)
+
+    const reuse = await call('POST', '/api/auth/reset-password', {
+      body: { token: resetToken, password: 'CarolPassw0rd3', confirm: 'CarolPassw0rd3' },
+    })
+    check('重置 token 只能用一次 → 400 TOKEN_INVALID', reuse.res.status === 400 && reuse.json?.error?.code === 'TOKEN_INVALID')
+    const fake = await call('POST', '/api/auth/reset-password', {
+      body: { token: 'bogus-token-bogus-token-bogus-token', password: 'CarolPassw0rd3', confirm: 'CarolPassw0rd3' },
+    })
+    check('伪造重置 token → 400 TOKEN_INVALID', fake.res.status === 400 && fake.json?.error?.code === 'TOKEN_INVALID')
   }
 
   section('收藏')

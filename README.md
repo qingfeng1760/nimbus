@@ -19,6 +19,7 @@
 - **主题无闪**：`<head>` 内联脚本在首帧绘制前读 cookie 写 `data-theme`，静态 HTML 与主题无关。
 - **账号体系**：Argon2id 密码哈希、服务端只存会话摘要、账号/IP 双维度限流、写接口 Origin 校验。
 - **邮箱验证**：注册先落 `pending_signups` 并发验证邮件，点链接才建号（token 只存 sha256、24 小时、一次性）；同一邮箱重复提交只换 token。
+- **找回密码**：邮件链接（30 分钟、一次性）设置新密码，成功后吊销全部会话并解除锁定；申请接口响应统一，不暴露邮箱是否注册。
 - **图片流水线**：源图 → AVIF/WebP 三档 + 20px LQIP，首图 preload + `fetchpriority=high`，尺寸显式写入避免 CLS。
 - **工程约束**：TypeScript 严格模式、CSP/nosniff/Referrer-Policy 等安全头、157 个单元测试、Playwright 关键路径 e2e。
 
@@ -96,6 +97,8 @@ scripts/                       图片、内容校验、OG、seed、迁移、CLI�
 src/app/(site)/                / /works /about /contact /terms /me
 src/app/login/                 登录 / 注册（静态外壳 + 客户端表单）
 src/app/verify/                邮箱验证落地页（客户端 POST token 后自动登录）
+src/app/forgot-password/       申请找回密码（填邮箱）
+src/app/reset-password/        用邮件链接设置新密码
 src/app/api/                   auth、favorites、me、healthz
 src/components/                组件（RSC 为主，交互下沉到叶子客户端组件）
 src/lib/                       db、auth、validation、rate-limit、content、metadata、i18n
@@ -111,6 +114,7 @@ docs/                          部署指南与已知取舍
 - **会话**：`sid` 为 32 字节 CSPRNG Base64URL，`HttpOnly; SameSite=Lax`，服务端只存 HMAC-SHA256 摘要；默认 7 天，「记住我」30 天；登录后轮换。
 - **密码**：Argon2id（m=19456 KiB, t=2, p=1）；账号不存在时跑等时假哈希；连续失败 5 次开始账号锁定（30s 起指数翻倍，上限 15 分钟）；IP 维度登录 20 次/分。
 - **注册与验证**：`POST /api/auth/register` 只写 `pending_signups`（邮箱唯一、用户名不占用）并发信；`POST /api/auth/verify` 校验 token 后建 `users` 行并自动登录；`POST /api/auth/resend-verification` 响应统一，避免邮箱枚举。限流：单 IP 3 次/时、单邮箱 3 次/时。
+- **找回密码**：`POST /api/auth/forgot-password` 对存在/不存在邮箱都回 202（发信失败也不外露）；`POST /api/auth/reset-password` 在事务内消费 token、更新密码哈希、清锁定，再吊销该用户全部会话。
 - **写接口**：要求 `Content-Type: application/json`，`Origin` 必须等于 `SITE_URL`，否则 403 `BAD_ORIGIN`。
 - **错误与文案**：统一 `{error:{code,message,requestId}}`；界面只按 `code` 查文案，不展示接口 `message`。
 - **作品页地址**：`/projects/<slug>/`（Next rewrite 到静态 `index.html`），旧 `index.html` 地址 301 到规范地址。
