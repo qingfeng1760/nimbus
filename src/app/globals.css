@@ -472,6 +472,17 @@ a.info-value:hover{color:var(--brand-text)}
 .auth-page[data-mode="login"] .slogan-set--register,
 .auth-page[data-mode="register"] .slogan-set--login{opacity:0;transform:translateX(12px);pointer-events:none}
 
+/* 邮箱验证页 */
+.verify-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:120px 24px 64px}
+.verify-card{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--card-border);
+  border-radius:var(--radius-xl);padding:32px;box-shadow:var(--shadow-lg);text-align:center}
+.verify-card .eyebrow{justify-content:center}
+.verify-title{font-size:24px;font-weight:600;letter-spacing:-.02em;margin:12px 0 8px}
+.verify-subtitle{font-size:18px;font-weight:600;margin:14px 0 6px}
+.verify-text{color:var(--text-muted);font-size:14px;line-height:1.7;margin:0 0 20px}
+.verify-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.verify-card .form-error{margin:0 0 20px}
+
 /* 我的 */
 .profile{display:flex;align-items:center;gap:20px;margin-bottom:24px}
 .profile-name{font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1.25}

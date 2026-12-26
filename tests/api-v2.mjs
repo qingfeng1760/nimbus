@@ -12,7 +12,10 @@
  * 通用安全（未登录 401、跨站 403、错误 Content-Type 415、非管理员 403）；
  * v3：管理端留言搜索/翻页/状态计数/通配符转义、登录/注册/登出外观 Cookie。
  */
+import { readFile, readdir } from 'node:fs/promises'
+
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:3100').replace(/\/$/, '')
+const MAIL_DIR = process.env.MAIL_CAPTURE_DIR || '/tmp/nimbus-mail'
 const SITE = new URL(BASE).origin
 const ADMIN = { username: process.env.ADMIN_USER || 'qa_alice', password: process.env.QA_PASSWORD || 'QaPassw0rd!' }
 const MEMBER = { username: process.env.MEMBER_USER || 'qa_bob', password: process.env.QA_PASSWORD || 'QaPassw0rd!' }
@@ -89,24 +92,48 @@ async function login(account) {
   return { ok: result.status === 200, jar, result, setCookie, setCookies: setCookiesOf(result.headers) }
 }
 
-/** 注册一个一次性账号（每个用例一个账号，避免相互触发限流）。 */
+/** 从 MAIL_CAPTURE_DIR 里取指定收件人的最新一封信（注册验证用）。 */
+async function waitForMail(to, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const files = (await readdir(MAIL_DIR).catch(() => [])).filter((f) => f.endsWith('.json')).sort()
+    for (const file of files.reverse()) {
+      const mail = JSON.parse(await readFile(`${MAIL_DIR}/${file}`, 'utf8'))
+      if (mail.to === to) return mail
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error(`验证邮件未出现在 ${MAIL_DIR}（服务端需设置 MAIL_CAPTURE_DIR）`)
+}
+
+/** 注册 + 收信 + 验证，得到一个可用会话（每个用例一个账号，避免相互触发限流）。 */
 async function registerUser(prefix) {
   const username = `${prefix}_${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`.slice(0, 20)
+  const email = `${username}.${Date.now().toString(36)}@example.com`
   const password = 'QaPassw0rd!'
+  const ip = freshIp()
   const result = await call('POST', '/api/auth/register', {
-    body: { username, password, confirm: password, website: '' },
-    ip: freshIp(),
+    body: { username, email, password, confirm: password, website: '' },
+    ip,
   })
-  const setCookie = result.headers.get('set-cookie') ?? ''
+  if (result.status !== 202) {
+    return { username, password, email, jar: {}, status: result.status, ok: false, setCookies: setCookiesOf(result.headers) }
+  }
+  const mail = await waitForMail(email)
+  const link = mail.text.match(/https?:\/\/\S+?\/verify\?token=[A-Za-z0-9_-]+/)?.[0]
+  const token = link ? new URL(link).searchParams.get('token') : null
+  const verified = await call('POST', '/api/auth/verify', { body: { token }, ip })
+  const setCookie = verified.headers.get('set-cookie') ?? ''
   const match = setCookie.match(/sid=([^;]+)/)
   const jar = match ? { sid: match[1] } : {}
   return {
     username,
     password,
+    email,
     jar,
-    status: result.status,
-    ok: result.status === 200 || result.status === 201,
-    setCookies: setCookiesOf(result.headers),
+    status: verified.status,
+    ok: verified.status === 201,
+    setCookies: setCookiesOf(verified.headers),
   }
 }
 

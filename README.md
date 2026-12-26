@@ -18,6 +18,7 @@
 - **构建期静态**：首页、作品、关于、联系、条款、登录外壳预渲染；`/me` 动态读会话；接口走 Route Handlers。
 - **主题无闪**：`<head>` 内联脚本在首帧绘制前读 cookie 写 `data-theme`，静态 HTML 与主题无关。
 - **账号体系**：Argon2id 密码哈希、服务端只存会话摘要、账号/IP 双维度限流、写接口 Origin 校验。
+- **邮箱验证**：注册先落 `pending_signups` 并发验证邮件，点链接才建号（token 只存 sha256、24 小时、一次性）；同一邮箱重复提交只换 token。
 - **图片流水线**：源图 → AVIF/WebP 三档 + 20px LQIP，首图 preload + `fetchpriority=high`，尺寸显式写入避免 CLS。
 - **工程约束**：TypeScript 严格模式、CSP/nosniff/Referrer-Policy 等安全头、157 个单元测试、Playwright 关键路径 e2e。
 
@@ -61,6 +62,10 @@ pnpm dev
 | `REGISTRATION_OPEN` | `1` 开放注册 / `0` 急停注册 |
 | `TRUST_PROXY` | 部署在 Nginx 后设为 `1`，才信任 `X-Real-IP` / `X-Forwarded-For` |
 | `APP_VERSION` | 可选，`/healthz` 返回的 version，默认 `0.1.0` |
+| `MAIL_API_KEY` | Resend 的 API key；不配置时开发环境打印信件、生产环境注册接口返回 503 |
+| `MAIL_FROM` | 发件人，默认 `Nimbus <no-reply@nimbus.icu>`（域名需在 Resend 验证） |
+| `MAIL_REPLY_TO` | 可选，回复地址 |
+| `MAIL_CAPTURE_DIR` | 仅测试：把信件写成 JSON 而不外发 |
 
 `.env*` 不入库；`.env.example` 是模板。
 
@@ -90,6 +95,7 @@ public/projects/<slug>/        8 个子项目静态页（含共享返回脚本�
 scripts/                       图片、内容校验、OG、seed、迁移、CLI、发布打包
 src/app/(site)/                / /works /about /contact /terms /me
 src/app/login/                 登录 / 注册（静态外壳 + 客户端表单）
+src/app/verify/                邮箱验证落地页（客户端 POST token 后自动登录）
 src/app/api/                   auth、favorites、me、healthz
 src/components/                组件（RSC 为主，交互下沉到叶子客户端组件）
 src/lib/                       db、auth、validation、rate-limit、content、metadata、i18n
@@ -104,6 +110,7 @@ docs/                          部署指南与已知取舍
 - **渲染**：静态页构建期生成；`/me` 为 `force-dynamic`；作品内容构建期常量，页面不查库、不走接口。
 - **会话**：`sid` 为 32 字节 CSPRNG Base64URL，`HttpOnly; SameSite=Lax`，服务端只存 HMAC-SHA256 摘要；默认 7 天，「记住我」30 天；登录后轮换。
 - **密码**：Argon2id（m=19456 KiB, t=2, p=1）；账号不存在时跑等时假哈希；连续失败 5 次开始账号锁定（30s 起指数翻倍，上限 15 分钟）；IP 维度登录 20 次/分。
+- **注册与验证**：`POST /api/auth/register` 只写 `pending_signups`（邮箱唯一、用户名不占用）并发信；`POST /api/auth/verify` 校验 token 后建 `users` 行并自动登录；`POST /api/auth/resend-verification` 响应统一，避免邮箱枚举。限流：单 IP 3 次/时、单邮箱 3 次/时。
 - **写接口**：要求 `Content-Type: application/json`，`Origin` 必须等于 `SITE_URL`，否则 403 `BAD_ORIGIN`。
 - **错误与文案**：统一 `{error:{code,message,requestId}}`；界面只按 `code` 查文案，不展示接口 `message`。
 - **作品页地址**：`/projects/<slug>/`（Next rewrite 到静态 `index.html`），旧 `index.html` 地址 301 到规范地址。

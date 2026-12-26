@@ -28,6 +28,8 @@ export default defineConfig({
         timeout: 120_000,
         env: {
           PGLITE_DIR: '.data/e2e-pglite',
+          // 注册验证邮件不真发，写到目录里由用例读回链接
+          MAIL_CAPTURE_DIR: '.data/e2e-mail',
           SITE_URL: baseURL,
           SESSION_SECRET: 'e2e-only-secret-change-me-32-bytes',
           REGISTRATION_OPEN: '1',

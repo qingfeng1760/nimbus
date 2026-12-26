@@ -1,3 +1,4 @@
+import { waitForVerificationPath } from './helpers/mail'
 import { Buffer } from 'node:buffer'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
@@ -166,11 +167,16 @@ test.describe('O8 登录直接下发外观 Cookie', () => {
     const setup = await browser.newContext({ baseURL: BASE })
     const setupPage = await setup.newPage()
     await setupPage.goto('/login?mode=register')
+    const email = `${username}@example.com`
     await setupPage.locator('#registerAccount').fill(username)
+    await setupPage.locator('#registerEmail').fill(email)
     await setupPage.locator('#registerPassword').fill(password)
     await setupPage.locator('#registerConfirm').fill(password)
     await setupPage.locator('#registerAgree').check()
     await setupPage.locator('.auth-panel--register button[type=submit]').click()
+    await setupPage.getByText('去邮箱完成验证').waitFor()
+    const { path } = await waitForVerificationPath(email)
+    await setupPage.goto(path)
     await setupPage.waitForURL(/\/me$/)
     const saved = await setupPage.evaluate(async () => {
       const response = await fetch('/api/me/appearance', {

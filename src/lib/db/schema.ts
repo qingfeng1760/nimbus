@@ -12,6 +12,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   varchar,
 } from 'drizzle-orm/pg-core'
 
@@ -25,6 +26,9 @@ export const users = pgTable(
     passwordHash: varchar('password_hash', { length: 255 }).notNull(),
     displayName: varchar('display_name', { length: 32 }),
     avatarUrl: varchar('avatar_url', { length: 512 }),
+    /** 邮箱：注册验证通过后才写入；登录仍只用用户名。统一存小写。 */
+    email: varchar('email', { length: 254 }),
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     role: varchar('role', { length: 16 }).notNull().default('member'),
     status: varchar('status', { length: 16 }).notNull().default('active'),
     failedCount: smallint('failed_count').notNull().default(0),
@@ -35,7 +39,35 @@ export const users = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
-  (t) => [index('users_created_idx').on(t.createdAt.desc())],
+  (t) => [
+    index('users_created_idx').on(t.createdAt.desc()),
+    // 允许多个 NULL（历史账号尚未补邮箱），非空值必须唯一
+    unique('users_email_unique').on(t.email),
+  ],
+)
+
+/**
+ * pending_signups：邮箱验证通过前只落这张表，不建 users 行。
+ * 一个邮箱一行（重发即换 token）；用户名不在此处唯一 —— 同名多人可并存，
+ * 谁先验证成功谁拿到，后到的在建号时收到 USERNAME_TAKEN。
+ */
+export const pendingSignups = pgTable(
+  'pending_signups',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    email: varchar('email', { length: 254 }).notNull().unique(),
+    username: varchar('username', { length: 20 }).notNull(),
+    usernameLower: varchar('username_lower', { length: 20 }).notNull(),
+    passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+    /** 只存 sha256(token)，明文只在邮件链接里 */
+    tokenHash: char('token_hash', { length: 64 }).notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('pending_signups_expiry_idx').on(t.expiresAt),
+    index('pending_signups_username_idx').on(t.usernameLower),
+  ],
 )
 
 /** sessions：只存 sha256(token)，不存明文。 */
@@ -164,6 +196,7 @@ export const mintTasks = pgTable(
 
 export const schema = {
   users,
+  pendingSignups,
   sessions,
   favorites,
   auditLogs,

@@ -26,6 +26,7 @@ function safeNext(value: string | null): string {
 }
 
 const ACCOUNT_RE = /^[A-Za-z0-9_]{3,20}$/
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** 登录 / 注册页（静态外壳 + 客户端表单；双面板 grid 叠放、200ms 横向平移）。 */
 export function AuthView() {
@@ -39,8 +40,13 @@ export function AuthView() {
   )
   const [account, setAccount] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
+  const [registerEmail, setRegisterEmail] = useState('')
   const [registerPassword, setRegisterPassword] = useState('')
   const [registerConfirm, setRegisterConfirm] = useState('')
+  /** 已发出验证邮件时为该邮箱；非空即切换到“查收邮件”面板 */
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null)
+  const [resendLeft, setResendLeft] = useState(0)
+  const [resending, setResending] = useState(false)
   const [remember, setRemember] = useState(false)
   const [agree, setAgree] = useState(false)
   const [honeypot, setHoneypot] = useState('')
@@ -96,6 +102,13 @@ export function AuthView() {
     }
   }
 
+  // 重发冷却：60s 倒数
+  useEffect(() => {
+    if (resendLeft <= 0) return
+    const timer = setTimeout(() => setResendLeft((value) => value - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [resendLeft])
+
   async function onLoginSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting) return
@@ -142,6 +155,11 @@ export function AuthView() {
       setError(t('register.error.accountRule'))
       return
     }
+    const email = registerEmail.trim().toLowerCase()
+    if (!EMAIL_RE.test(email) || email.length > 254) {
+      setError(t('register.error.emailRule'))
+      return
+    }
     if (
       registerPassword.length < 8 ||
       registerPassword.length > 64 ||
@@ -167,6 +185,7 @@ export function AuthView() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username,
+          email,
           password: registerPassword,
           confirm: registerConfirm,
           website: honeypot,
@@ -179,16 +198,53 @@ export function AuthView() {
         setError(fieldMessage || errorMessage(code))
         return
       }
-      handlingSubmit.current = true
-      await refreshSession()
-      toast(t('register.success'), { tone: 'success' })
-      router.replace('/me')
-      router.refresh()
+      const pending = (data as { email?: string } | null)?.email ?? email
+      setPendingEmail(pending)
+      setResendLeft(0)
+      setRegisterPassword('')
+      setRegisterConfirm('')
     } catch {
       setError(t('common.error.network'))
     } finally {
       setSubmitting(null)
     }
+  }
+
+  async function onResend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!pendingEmail || resending || resendLeft > 0) return
+    setError(null)
+    setResending(true)
+    try {
+      const response = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: pendingEmail }),
+      })
+      const data = (await response.json().catch(() => null)) as ApiErrorBody | null
+      if (!response.ok) {
+        const { code, retryAfter, fieldMessage } = readErrorCode(data)
+        if (code === 'RATE_LIMITED') {
+          setError(tf('login.error.locked', { seconds: retryAfter ?? 60 }))
+          setResendLeft(retryAfter ?? 60)
+        } else {
+          setError(fieldMessage || errorMessage(code))
+        }
+        return
+      }
+      setResendLeft(60)
+      toast(t('register.pendingResent'), { tone: 'success' })
+    } catch {
+      setError(t('common.error.network'))
+    } finally {
+      setResending(false)
+    }
+  }
+
+  function resetPending() {
+    setPendingEmail(null)
+    setError(null)
+    setResendLeft(0)
   }
 
   const errorElement = error ? (
@@ -343,10 +399,40 @@ export function AuthView() {
 
                 <form
                   className="auth-panel auth-panel--register"
-                  onSubmit={onRegisterSubmit}
+                  onSubmit={pendingEmail ? onResend : onRegisterSubmit}
                   aria-hidden={mode !== 'register'}
                   noValidate
                 >
+                  {pendingEmail ? (
+                    <>
+                      <h2 className="auth-title">{t('register.pendingTitle')}</h2>
+                      <p className="auth-sub">{tf('register.pendingBody', { email: pendingEmail })}</p>
+                      <p className="field-hint">{t('register.pendingHint')}</p>
+                      {errorElement}
+                      <button
+                        className="btn btn-primary btn-lg btn-block"
+                        type="submit"
+                        disabled={resending || resendLeft > 0}
+                      >
+                        {resending ? (
+                          <>
+                            <span className="spinner" aria-hidden="true" />
+                            {t('register.pendingResend')}
+                          </>
+                        ) : resendLeft > 0 ? (
+                          tf('register.pendingResendWait', { seconds: resendLeft })
+                        ) : (
+                          t('register.pendingResend')
+                        )}
+                      </button>
+                      <p className="auth-switch">
+                        <button className="link-btn" type="button" onClick={resetPending}>
+                          {t('register.pendingChangeEmail')}
+                        </button>
+                      </p>
+                    </>
+                  ) : (
+                    <>
                   <h2 className="auth-title">{t('register.title')}</h2>
                   <p className="auth-sub">{t('register.subtitle')}</p>
                   <div className="field">
@@ -363,6 +449,23 @@ export function AuthView() {
                       aria-invalid={mode === 'register' && Boolean(error)}
                       aria-describedby={mode === 'register' && error ? 'authError' : undefined}
                     />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="registerEmail">{t('register.emailLabel')}</label>
+                    <input
+                      className="input"
+                      id="registerEmail"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      placeholder={t('register.emailPlaceholder')}
+                      value={registerEmail}
+                      onChange={(event) => setRegisterEmail(event.target.value)}
+                      aria-invalid={mode === 'register' && Boolean(error)}
+                      aria-describedby={mode === 'register' && error ? 'authError' : undefined}
+                    />
+                    <p className="field-hint">{t('register.emailHint')}</p>
                   </div>
                   <div className="field">
                     <label htmlFor="registerPassword">{t('login.passwordLabel')}</label>
@@ -463,6 +566,8 @@ export function AuthView() {
                       {t('register.switchLogin')}
                     </button>
                   </p>
+                    </>
+                  )}
                 </form>
               </div>
             </div>

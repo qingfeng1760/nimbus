@@ -104,3 +104,24 @@ curl -fsS https://<your-domain>/healthz
 ```
 
 `db` 字段会真实查询数据库，可用于监控。
+
+## 9. 发信（Resend）
+
+注册需要发验证邮件，没有发信配置时生产环境注册接口会返回 `MAIL_NOT_CONFIGURED`。
+
+1. 在 Resend 建账号，添加并验证域名（如 `nimbus.icu`），它会给出三条 DNS 记录：
+   - SPF：`TXT` `v=spf1 include:amazonses.com ~all`（以控制台实际值为准）
+   - DKIM：`TXT` 或 `CNAME`（`resend._domainkey`）
+   - DMARC：`TXT` `_dmarc` → `v=DMARC1; p=none;`
+2. 在域名服务商（本项目用阿里云）添加这三条记录，等生效（通常 5–30 分钟）。
+3. 创建 API key，写进 `/srv/nimbus/.env`（权限 600）：
+
+```dotenv
+MAIL_API_KEY=re_xxxxxxxx
+MAIL_FROM=Nimbus <no-reply@your-domain>
+MAIL_REPLY_TO=you@example.com
+```
+
+4. 重启服务：`sudo systemctl restart nimbus`；用 `pnpm user:reset` 之外的方式自测一次注册，确认能收到信。
+
+注意：新域名冷启动容易被判垃圾邮件，DMARC 先用 `p=none` 跑几天观察，再考虑加严。

@@ -72,6 +72,7 @@ describe('registerSchema / loginSchema', () => {
   it('密码与确认不一致时拒绝', () => {
     const result = registerSchema.safeParse({
       username: 'nova',
+      email: 'nova@example.com',
       password: 'GoodPassw0rd',
       confirm: 'GoodPassw0rd2',
     })
@@ -82,8 +83,23 @@ describe('registerSchema / loginSchema', () => {
   })
   it('允许省略蜜罐与 startedAt', () => {
     expect(
-      registerSchema.safeParse({ username: 'nova', password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' }).success,
+      registerSchema.safeParse({ username: 'nova', email: 'nova@example.com', password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' }).success,
     ).toBe(true)
+  })
+  it('邮箱统一小写并做基本格式校验', () => {
+    const ok = registerSchema.safeParse({
+      username: 'nova',
+      email: '  Nova@Example.COM ',
+      password: 'GoodPassw0rd',
+      confirm: 'GoodPassw0rd',
+    })
+    expect(ok.success).toBe(true)
+    if (ok.success) expect(ok.data.email).toBe('nova@example.com')
+    for (const bad of ['not-an-email', 'a@b', 'a b@example.com', 'a@example.com\r\nBcc:x@y.com']) {
+      expect(
+        registerSchema.safeParse({ username: 'nova', email: bad, password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' }).success,
+      ).toBe(false)
+    }
   })
   it('登录账号超长直接校验失败', () => {
     expect(loginSchema.safeParse({ username: 'a'.repeat(200), password: 'x' }).success).toBe(false)
@@ -111,11 +127,11 @@ describe('assertSameOrigin', () => {
   })
   it('域名生效前通过服务器 IP 访问也接受同源请求', () => {
     process.env.SITE_URL = 'https://nimbus.icu'
-    const request = new Request('http://203.0.113.10/api/auth/login', {
+    const request = new Request('http://47.239.50.95/api/auth/login', {
       method: 'POST',
       headers: {
-        origin: 'http://203.0.113.10',
-        host: '203.0.113.10',
+        origin: 'http://47.239.50.95',
+        host: '47.239.50.95',
         'x-forwarded-proto': 'http',
       },
     })

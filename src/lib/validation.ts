@@ -37,9 +37,22 @@ export const passwordSchema = z
   .refine((v) => /[A-Za-z]/.test(v) && /[0-9]/.test(v), '密码需同时包含字母与数字')
   .refine((v) => !WEAK_PASSWORDS.has(v.toLowerCase()), '密码过于常见，请换一个')
 
+/**
+ * 邮箱：统一小写、去首尾空白，禁止空白与控制字符（含 CR/LF，避免邮件头注入）。
+ * 不做 RFC 全量校验，够用且明确即可；长度上限按 254。
+ */
+export const emailSchema = z
+  .string()
+  .trim()
+  .min(5, '请输入有效邮箱')
+  .max(254, '邮箱过长')
+  .regex(/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/, '邮箱格式不正确')
+  .transform((value) => value.toLowerCase())
+
 export const registerSchema = z
   .object({
     username: usernameSchema,
+    email: emailSchema,
     password: passwordSchema,
     confirm: z.string().max(64),
     /** 蜜罐：正常用户不填 */
@@ -52,6 +65,16 @@ export const registerSchema = z
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['confirm'], message: '两次输入的密码不一致' })
     }
   })
+
+/** 邮箱验证链接里的 token（base64url，43 字符）。 */
+export const verifyEmailSchema = z.object({
+  token: z.string().min(20).max(128).regex(/^[A-Za-z0-9_-]+$/, '链接参数无效'),
+})
+
+/** 重发验证邮件：只接受邮箱，响应统一，不区分是否存在。 */
+export const resendVerificationSchema = z.object({
+  email: emailSchema,
+})
 
 export const loginSchema = z.object({
   username: z.string().trim().min(1).max(64),

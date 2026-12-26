@@ -4,6 +4,8 @@ import { logError } from '@/lib/logger'
 
 export type AuditAction =
   | 'register'
+  | 'register_pending'
+  | 'email_verified'
   | 'login_success'
   | 'login_fail'
   | 'password_change'

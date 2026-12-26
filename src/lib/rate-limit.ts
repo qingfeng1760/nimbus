@@ -58,6 +58,11 @@ export function consumeRateLimit(keyPrefix: string, rules: LimitRule[], now: num
 export const LIMITS = {
   loginIp: [{ limit: 20, windowMs: 60_000 }, { limit: 100, windowMs: 3600_000 }],
   registerIp: [{ limit: 3, windowMs: 3600_000 }, { limit: 5, windowMs: 24 * 3600_000 }],
+  /** 同一邮箱的注册/重发：防止拿别人邮箱刷信 */
+  registerEmail: [{ limit: 3, windowMs: 3600_000 }, { limit: 6, windowMs: 24 * 3600_000 }],
+  /** 验证/重发的 IP 维度 */
+  verifyIp: [{ limit: 10, windowMs: 60_000 }, { limit: 60, windowMs: 3600_000 }],
+  resendIp: [{ limit: 5, windowMs: 3600_000 }, { limit: 10, windowMs: 24 * 3600_000 }],
   /** 雾岛留言：同一用户 10s 1 条、60s 3 条、1h 20 条。 */
   guestbookUser: [
     { limit: 1, windowMs: 10_000 },

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { waitForVerificationPath } from './helpers/mail'
 
 async function login(page: Page, username: string, password: string) {
   await page.locator('#loginAccount').fill(username)
@@ -90,13 +91,19 @@ test('注册（条款勾选门禁）→ 自动登录 → 退出确认 → 游客
   await expect(submit).toBeDisabled()
 
   const username = `e2e_${Date.now().toString(36)}`
+  const email = `${username}@example.com`
   await page.fill('#registerAccount', username)
+  await page.fill('#registerEmail', email)
   await page.fill('#registerPassword', 'E2ePassw0rd1')
   await page.fill('#registerConfirm', 'E2ePassw0rd1')
   await page.check('#registerAgree')
   await expect(submit).toBeEnabled()
   await submit.click()
 
+  // 先到“查收邮件”，再从捕获的邮件里取验证链接完成建号
+  await expect(page.getByText('去邮箱完成验证')).toBeVisible()
+  const { path } = await waitForVerificationPath(email)
+  await page.goto(path)
   await expect(page).toHaveURL(/\/me$/)
   await expect(page.locator('.profile-name')).toHaveText(username)
 

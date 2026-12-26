@@ -2,9 +2,11 @@
 /**
  * 接口冒烟/契约测试（Node 原生 fetch，无第三方依赖）。
  * 用法：BASE_URL=http://127.0.0.1:3100 node tests/api.mjs
- * 前提：服务已启动，TRUST_PROXY=1（脚本用 X-Real-IP 隔离限流），数据库已迁移。
- * 覆盖：注册/登录/退出/会话/收藏/改密、CSRF、限流、锁定、错误结构与安全头。
+ * 前提：服务已启动，TRUST_PROXY=1（脚本用 X-Real-IP 隔离限流），数据库已迁移，
+ *       并设置 MAIL_CAPTURE_DIR（注册验证邮件只写文件，脚本从文件里取验证链接）。
+ * 覆盖：注册（待验证）/邮箱验证/登录/退出/会话/收藏/改密、CSRF、限流、锁定、错误结构与安全头。
  */
+import { readFile, readdir } from 'node:fs/promises'
 const BASE = (process.env.BASE_URL || 'http://127.0.0.1:3100').replace(/\/$/, '')
 const SITE = new URL(BASE).origin
 const QA_PASSWORD = 'QaPassw0rd!'
@@ -27,6 +29,42 @@ function freshIp() {
 }
 function unique(prefix) {
   return `${prefix}_${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`
+}
+const MAIL_DIR = process.env.MAIL_CAPTURE_DIR || '/tmp/nimbus-mail'
+function mailAddress(tag = 'api') {
+  return `${unique(tag).replace(/_/g, '.')}@example.com`
+}
+/** 从 MAIL_CAPTURE_DIR 里取指定收件人的最新一封信。 */
+async function waitForMail(to, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const files = (await readdir(MAIL_DIR).catch(() => [])).filter((f) => f.endsWith('.json')).sort()
+    for (const file of files.reverse()) {
+      const mail = JSON.parse(await readFile(`${MAIL_DIR}/${file}`, 'utf8'))
+      if (mail.to === to) return mail
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error(`验证邮件未出现在 ${MAIL_DIR}（服务端需设置 MAIL_CAPTURE_DIR）`)
+}
+/** 注册 + 收信 + 验证，返回可直接用的会话 jar。 */
+async function registerVerified(prefix, password, jar = {}) {
+  const username = unique(prefix)
+  const email = mailAddress(prefix)
+  const reg = await call('POST', '/api/auth/register', {
+    body: { username, email, password, confirm: password },
+    jar,
+  })
+  if (reg.res.status !== 202) throw new Error(`${prefix} 注册失败：${reg.res.status} ${reg.text}`)
+  const token = tokenFromMail(await waitForMail(email))
+  const ver = await call('POST', '/api/auth/verify', { body: { token }, jar })
+  if (ver.res.status !== 201) throw new Error(`${prefix} 验证失败：${ver.res.status} ${ver.text}`)
+  return { username, password, email, jar }
+}
+function tokenFromMail(mail) {
+  const link = mail.text.match(/https?:\/\/\S+?\/verify\?token=[A-Za-z0-9_-]+/)?.[0]
+  if (!link) throw new Error('邮件正文里没有验证链接')
+  return new URL(link).searchParams.get('token')
 }
 
 async function call(method, path, opts = {}) {
@@ -120,48 +158,63 @@ async function main() {
 
   section('注册校验')
   {
-    const bad = await call('POST', '/api/auth/register', { body: { username: 'ab', password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' } })
+    const bad = await call('POST', '/api/auth/register', { body: { username: 'ab', email: mailAddress('ab'), password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' } })
     check('2 位账号 → 400 VALIDATION_ERROR', bad.res.status === 400 && bad.json?.error?.code === 'VALIDATION_ERROR')
     check('字段级错误字段存在', Array.isArray(bad.json?.error?.fields))
-    const cn = await call('POST', '/api/auth/register', { body: { username: '中文名', password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' } })
+    const cn = await call('POST', '/api/auth/register', { body: { username: '中文名', email: mailAddress('中文名'), password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' } })
     check('中文账号 → 400', cn.res.status === 400)
-    const reserved = await call('POST', '/api/auth/register', { body: { username: 'admin', password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' } })
+    const reserved = await call('POST', '/api/auth/register', { body: { username: 'admin', email: mailAddress('admin'), password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' } })
     check('保留字账号 → 400', reserved.res.status === 400)
-    const weak1 = await call('POST', '/api/auth/register', { body: { username: unique('weak'), password: '12345678', confirm: '12345678' } })
+    const weak1 = await call('POST', '/api/auth/register', { body: { username: unique('weak'), email: mailAddress('weak'), password: '12345678', confirm: '12345678' } })
     check('弱密码 12345678 → 400', weak1.res.status === 400)
-    const weak2 = await call('POST', '/api/auth/register', { body: { username: unique('weak'), password: 'abcdefgh', confirm: 'abcdefgh' } })
+    const weak2 = await call('POST', '/api/auth/register', { body: { username: unique('weak'), email: mailAddress('weak'), password: 'abcdefgh', confirm: 'abcdefgh' } })
     check('弱密码 abcdefgh → 400', weak2.res.status === 400)
-    const weak3 = await call('POST', '/api/auth/register', { body: { username: unique('weak'), password: 'Password1', confirm: 'Password1' } })
+    const weak3 = await call('POST', '/api/auth/register', { body: { username: unique('weak'), email: mailAddress('weak'), password: 'Password1', confirm: 'Password1' } })
     check('常见弱口令 Password1 → 400', weak3.res.status === 400)
-    const mismatch = await call('POST', '/api/auth/register', { body: { username: unique('mis'), password: 'GoodPassw0rd', confirm: 'GoodPassw0rd2' } })
+    const mismatch = await call('POST', '/api/auth/register', { body: { username: unique('mis'), email: mailAddress('mis'), password: 'GoodPassw0rd', confirm: 'GoodPassw0rd2' } })
     check('两次密码不一致 → 400', mismatch.res.status === 400)
     const honeypotUser = unique('honey')
-    const honey = await call('POST', '/api/auth/register', { body: { username: honeypotUser, password: 'GoodPassw0rd', confirm: 'GoodPassw0rd', website: 'http://spam.example' } })
+    const honey = await call('POST', '/api/auth/register', { body: { username: honeypotUser, email: mailAddress('honey'), password: 'GoodPassw0rd', confirm: 'GoodPassw0rd', website: 'http://spam.example' } })
     check('蜜罐有值 → 400 不建号', honey.res.status === 400)
     const loginHoney = await call('POST', '/api/auth/login', { body: { username: honeypotUser, password: 'GoodPassw0rd' } })
     check('蜜罐账号并未创建（登录 401）', loginHoney.res.status === 401)
     const badJson = await call('POST', '/api/auth/register', { rawBody: '{bad json' })
     check('非法 JSON → 400', badJson.res.status === 400)
-    const scriptUser = await call('POST', '/api/auth/register', { body: { username: '<script>alert(1)</script>', password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' } })
+    const scriptUser = await call('POST', '/api/auth/register', { body: { username: '<script>alert(1)</script>', email: mailAddress('xss'), password: 'GoodPassw0rd', confirm: 'GoodPassw0rd' } })
     check('XSS 账号名 → 400', scriptUser.res.status === 400)
     const wrongContentType = await call('POST', '/api/auth/register', { body: undefined, rawBody: 'x=1', contentType: 'text/plain' })
     check('非 JSON Content-Type → 415', wrongContentType.res.status === 415)
   }
 
-  section('注册成功与会话')
-  const alice = { username: unique('api'), password: 'ApiPassw0rd!', jar: {} }
+  section('注册（待验证）与邮箱验证')
+  const alice = { username: unique('api'), password: 'ApiPassw0rd!', email: mailAddress('alice'), jar: {} }
   {
     const { res, json } = await call('POST', '/api/auth/register', {
-      body: { username: alice.username, password: alice.password, confirm: alice.password, website: '' },
+      body: { username: alice.username, email: alice.email, password: alice.password, confirm: alice.password, website: '' },
       jar: alice.jar,
     })
-    check('注册 → 201', res.status === 201, `got ${res.status}`)
-    check('返回 user（id/username/displayName/avatarUrl）', json?.user?.id && json.user.username === alice.username && json.user.displayName === alice.username && json.user.avatarUrl === null)
+    check('注册 → 202 且只落待验证', res.status === 202 && json?.pending === true, `got ${res.status}`)
     const setCookie = (res.headers.getSetCookie?.() ?? []).join(';')
-    check('Set-Cookie 含 sid 且 HttpOnly / SameSite=Lax / Path=/', /sid=/.test(setCookie) && /HttpOnly/i.test(setCookie) && /SameSite=Lax/i.test(setCookie) && /Path=\//.test(setCookie))
-    const dup = await call('POST', '/api/auth/register', { body: { username: alice.username.toUpperCase(), password: 'OtherPassw0rd', confirm: 'OtherPassw0rd' } })
+    check('注册不下发会话 cookie', !/sid=/.test(setCookie))
+    const mail = await waitForMail(alice.email)
+    check('验证邮件已发出且标题正确', mail.subject.includes('验证'))
+    const token = tokenFromMail(mail)
+    const verified = await call('POST', '/api/auth/verify', { body: { token }, jar: alice.jar })
+    check('验证链接 → 201 并建立会话', verified.res.status === 201 && Boolean(alice.jar.sid), `got ${verified.res.status}`)
+    check('返回 user（id/username/displayName/avatarUrl）', verified.json?.user?.id && verified.json.user.username === alice.username && verified.json.user.displayName === alice.username && verified.json.user.avatarUrl === null)
+    const verifyCookie = (verified.res.headers.getSetCookie?.() ?? []).join(';')
+    check('Set-Cookie 含 sid 且 HttpOnly / SameSite=Lax / Path=/', /sid=/.test(verifyCookie) && /HttpOnly/i.test(verifyCookie) && /SameSite=Lax/i.test(verifyCookie) && /Path=\//.test(verifyCookie))
+
+    const reuse = await call('POST', '/api/auth/verify', { body: { token } })
+    check('同一个 token 只能用一次 → 400 TOKEN_INVALID', reuse.res.status === 400 && reuse.json?.error?.code === 'TOKEN_INVALID')
+    const bogus = await call('POST', '/api/auth/verify', { body: { token: 'bogus-token-bogus-token-bogus-token' } })
+    check('伪造 token → 400 TOKEN_INVALID', bogus.res.status === 400 && bogus.json?.error?.code === 'TOKEN_INVALID')
+    const resendUnknown = await call('POST', '/api/auth/resend-verification', { body: { email: mailAddress('ghost') } })
+    check('重发对未知邮箱统一 202（防枚举）', resendUnknown.res.status === 202)
+    const dup = await call('POST', '/api/auth/register', { body: { username: alice.username.toUpperCase(), email: mailAddress('dup'), password: 'OtherPassw0rd', confirm: 'OtherPassw0rd' } })
     check('重复账号（大小写变体）→ 409 USERNAME_TAKEN', dup.res.status === 409 && dup.json?.error?.code === 'USERNAME_TAKEN')
-    check('拒绝文案由 code 映射', dup.json?.error?.code === 'USERNAME_TAKEN')
+    const reuseRegister = await call('POST', '/api/auth/register', { body: { username: unique('again'), email: alice.email, password: 'OtherPassw0rd1', confirm: 'OtherPassw0rd1' } })
+    check('已注册邮箱再注册 → 202 但不建号', reuseRegister.res.status === 202)
   }
   {
     const me = await call('GET', '/api/auth/me', { jar: alice.jar })
@@ -210,8 +263,7 @@ async function main() {
     check('账号不存在 → 401 同一 code', noUser.res.status === 401 && noUser.json?.error?.code === 'INVALID_CREDENTIALS')
     const sqli = await call('POST', '/api/auth/login', { body: { username: "' or 1=1 --", password: 'whatever' } })
     check('SQLi 账号 → 401 无 500', sqli.res.status === 401)
-    const locked = { username: unique('lock'), password: 'LockPassw0rd' }
-    await call('POST', '/api/auth/register', { body: { username: locked.username, password: locked.password, confirm: locked.password } })
+    const locked = await registerVerified('lock', 'LockPassw0rd')
     const lockIp = freshIp()
     let lastStatus = 0
     for (let i = 0; i < 5; i += 1) {
@@ -256,8 +308,8 @@ async function main() {
 
   section('修改密码与撤销其他会话')
   {
-    const bob = { username: unique('pwd'), jarA: {}, jarB: {} }
-    await call('POST', '/api/auth/register', { body: { username: bob.username, password: 'BobPassw0rd1', confirm: 'BobPassw0rd1' }, jar: bob.jarA })
+    const bobVerified = await registerVerified('pwd', 'BobPassw0rd1')
+    const bob = { ...bobVerified, jarA: bobVerified.jar, jarB: {} }
     const second = await call('POST', '/api/auth/login', { body: { username: bob.username, password: 'BobPassw0rd1' }, jar: bob.jarB, ip: freshIp() })
     check('第二设备登录 → 200', second.res.status === 200)
     const wrongOld = await call('PATCH', '/api/me/password', { body: { oldPassword: 'NotMyPassword1', newPassword: 'BobPassw0rd2' }, jar: bob.jarA })
