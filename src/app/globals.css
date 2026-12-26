@@ -687,6 +687,14 @@ a.info-value:hover{color:var(--brand-text)}
 .auth-panels{display:grid;position:relative}
 .auth-panel{position:relative;grid-area:1/1;top:auto;left:auto;width:100%}
 
+/* 待验证面板：隐藏登录面板，让卡片高度贴合内容（否则被更高的登录表单撑出空白） */
+.auth-card[data-pending="1"] .auth-panel--login{display:none}
+.auth-card[data-pending="1"] .auth-sub{overflow-wrap:anywhere}
+@media (max-width:1023px){
+  /* 待验证面板变矮后不要再垂直居中，否则上方空一大片 */
+  .auth-right:has(.auth-card[data-pending="1"]){justify-content:flex-start}
+}
+
 /* 原生按钮禁用态 */
 .btn[disabled]{cursor:not-allowed}
 .spinner{

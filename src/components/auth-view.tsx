@@ -306,7 +306,7 @@ export function AuthView() {
               <h2 className="m-title m-title--register">{t('login.mobileRegisterTitle')}</h2>
             </div>
 
-            <div className="auth-card" data-mode={mode}>
+            <div className="auth-card" data-mode={mode} data-pending={pendingEmail ? '1' : undefined}>
               <div className="auth-panels">
                 <form
                   className="auth-panel auth-panel--login"
