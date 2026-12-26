@@ -101,7 +101,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const [favoritesLoaded, setFavoritesLoaded] = useState(false)
   const favoritesRef = useRef<ReadonlySet<string>>(new Set())
   const previousUserRef = useRef<SessionUser | null>(null)
-  const inFlightRef = useRef(false)
+  const refreshPromiseRef = useRef<Promise<void> | null>(null)
   const mergedRef = useRef(false)
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const nextToastId = useRef(0)
@@ -203,54 +203,59 @@ export function AppProviders({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const refreshSession = useCallback(async () => {
-    if (inFlightRef.current) return
-    inFlightRef.current = true
-    try {
-      // 游客没有会话提示位时直接按未登录处理，避免首屏产生 401 网络日志
-      if (!/(?:^|;\s*)nimbus_auth=1/.test(document.cookie)) {
-        const wasLoggedIn = previousUserRef.current !== null
-        previousUserRef.current = null
-        mergedRef.current = false
-        setUser(null)
-        applyFavorites(readGuestFavorites())
-        if (wasLoggedIn) restoreGuestAppearance()
-        return
-      }
-      const meResponse = await fetch('/api/auth/me', { cache: 'no-store' })
-      if (!meResponse.ok) {
-        const wasLoggedIn = previousUserRef.current !== null
-        previousUserRef.current = null
-        mergedRef.current = false
-        setUser(null)
-        applyFavorites(readGuestFavorites())
-        if (wasLoggedIn) restoreGuestAppearance()
-        return
-      }
-      const me = (await meResponse.json()) as MeResponse
-      const loggedInNow = previousUserRef.current === null
-      previousUserRef.current = me.user
-      setUser(me.user)
+  const refreshSession = useCallback((): Promise<void> => {
+    // 正在刷新时复用同一个 Promise：调用方 await 完一定能看到最新 favorites/auth
+    if (refreshPromiseRef.current) return refreshPromiseRef.current
+    const task = (async () => {
+      try {
+        // 游客没有会话提示位时直接按未登录处理，避免首屏产生 401 网络日志
+        if (!/(?:^|;\s*)nimbus_auth=1/.test(document.cookie)) {
+          const wasLoggedIn = previousUserRef.current !== null
+          previousUserRef.current = null
+          mergedRef.current = false
+          setUser(null)
+          applyFavorites(readGuestFavorites())
+          if (wasLoggedIn) restoreGuestAppearance()
+          return
+        }
+        const meResponse = await fetch('/api/auth/me', { cache: 'no-store' })
+        if (!meResponse.ok) {
+          const wasLoggedIn = previousUserRef.current !== null
+          previousUserRef.current = null
+          mergedRef.current = false
+          setUser(null)
+          applyFavorites(readGuestFavorites())
+          if (wasLoggedIn) restoreGuestAppearance()
+          return
+        }
+        const me = (await meResponse.json()) as MeResponse
+        const loggedInNow = previousUserRef.current === null
+        previousUserRef.current = me.user
+        setUser(me.user)
 
-      if (loggedInNow) {
-        await mergeGuestFavorites()
-        await syncAccountAppearance()
-      }
+        if (loggedInNow) {
+          await mergeGuestFavorites()
+          await syncAccountAppearance()
+        }
 
-      const favResponse = await fetch('/api/me/favorites', { cache: 'no-store' })
-      if (favResponse.ok) {
-        const data = (await favResponse.json()) as FavoritesResponse
-        applyFavorites(new Set(data.items.map((item) => item.slug)))
-      } else {
-        applyFavorites(new Set())
+        const favResponse = await fetch('/api/me/favorites', { cache: 'no-store' })
+        if (favResponse.ok) {
+          const data = (await favResponse.json()) as FavoritesResponse
+          applyFavorites(new Set(data.items.map((item) => item.slug)))
+        } else {
+          applyFavorites(new Set())
+        }
+      } catch {
+        // 网络异常时保持"未登录"的保守状态；不弹 Toast 打扰首屏
+      } finally {
+        setAuthLoaded(true)
+        setFavoritesLoaded(true)
       }
-    } catch {
-      // 网络异常时保持"未登录"的保守状态；不弹 Toast 打扰首屏
-    } finally {
-      inFlightRef.current = false
-      setAuthLoaded(true)
-      setFavoritesLoaded(true)
-    }
+    })()
+    refreshPromiseRef.current = task.finally(() => {
+      refreshPromiseRef.current = null
+    })
+    return refreshPromiseRef.current
   }, [applyFavorites, mergeGuestFavorites, syncAccountAppearance])
 
   // 初始拉取 + 登录/退出后由页面派发的事件重新拉取
