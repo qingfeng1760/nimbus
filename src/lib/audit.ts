@@ -11,6 +11,8 @@ export type AuditAction =
   | 'login_success'
   | 'login_fail'
   | 'password_change'
+  | 'email_change_requested'
+  | 'email_changed'
   | 'password_reset_cli'
   | 'logout'
   | 'user_disabled'

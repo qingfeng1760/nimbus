@@ -22,7 +22,7 @@ export const POST = withRoute(async (request: NextRequest) => {
   assertSameOrigin(request)
 
   const ip = getClientIp(request)
-  const limit = consumeRateLimit(`verify:ip:${ip}`, LIMITS.verifyIp)
+  const limit = await consumeRateLimit(`verify:ip:${ip}`, LIMITS.verifyIp)
   if (!limit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many verification attempts', { retryAfter: limit.retryAfter })
   }

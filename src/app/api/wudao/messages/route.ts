@@ -65,11 +65,11 @@ export const GET = withRoute(async (request: NextRequest) => {
 export const POST = withRoute(async (request: NextRequest) => {
   const { user } = await requireUser()
   const ip = getClientIp(request)
-  const userLimit = consumeRateLimit(`guestbook:user:${user.id}`, LIMITS.guestbookUser)
+  const userLimit = await consumeRateLimit(`guestbook:user:${user.id}`, LIMITS.guestbookUser)
   if (!userLimit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many guestbook posts', { retryAfter: userLimit.retryAfter })
   }
-  const ipLimit = consumeRateLimit(`guestbook:ip:${ip}`, LIMITS.guestbookIp)
+  const ipLimit = await consumeRateLimit(`guestbook:ip:${ip}`, LIMITS.guestbookIp)
   if (!ipLimit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many guestbook posts', { retryAfter: ipLimit.retryAfter })
   }

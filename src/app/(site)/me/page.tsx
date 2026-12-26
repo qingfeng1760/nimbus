@@ -1,5 +1,8 @@
 import Link from 'next/link'
+import { eq } from 'drizzle-orm'
 import { requirePageUser } from '@/lib/auth/page-guard'
+import { getDb } from '@/lib/db'
+import { emailChangeRequests } from '@/lib/db/schema'
 import { getUserFavoriteCards } from '@/lib/favorites'
 import { buildMetadata } from '@/lib/metadata'
 import { formatDate } from '@/lib/format'
@@ -7,6 +10,7 @@ import { t, tf } from '@/i18n'
 import { ShowcaseCard } from '@/components/showcase-card'
 import { MeJump } from '@/components/me-jump'
 import { PasswordForm } from '@/components/password-form'
+import { EmailForm } from '@/components/email-form'
 import { AppearancePanel } from '@/components/appearance-panel'
 import { AdminGuestbook } from '@/components/admin-guestbook'
 import { LogoutButton } from '@/components/logout-button'
@@ -27,6 +31,13 @@ export default async function MePage() {
   const favorites = await getUserFavoriteCards(user.id)
   const initial = (user.displayName || user.username).slice(0, 1).toUpperCase()
   const isAdmin = user.role === 'admin'
+  const db = await getDb()
+  const pendingEmailRows = await db
+    .select({ newEmail: emailChangeRequests.newEmail })
+    .from(emailChangeRequests)
+    .where(eq(emailChangeRequests.userId, user.id))
+    .limit(1)
+  const pendingEmail = pendingEmailRows[0]?.newEmail ?? null
 
   return (
     <div className="container page-wrap">
@@ -73,6 +84,8 @@ export default async function MePage() {
 
       <section className="me-section" id="sec-security" aria-labelledby="me-security-title">
         <h2 id="me-security-title">{t('me.securityTitle')}</h2>
+        <EmailForm currentEmail={user.email ?? null} pendingEmail={pendingEmail} />
+        <h3 className="me-subhead">{t('me.passwordTitle')}</h3>
         <PasswordForm />
       </section>
 

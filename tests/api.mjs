@@ -224,6 +224,29 @@ async function main() {
     check('伪造 sid → 401', forged.res.status === 401)
   }
 
+  section('用户名占位（注册即拦重名）')
+  {
+    const held = unique('hold')
+    const firstEmail = mailAddress('holdfirst')
+    const first = await call('POST', '/api/auth/register', {
+      body: { username: held, email: firstEmail, password: 'HoldPassw0rd1', confirm: 'HoldPassw0rd1' },
+    })
+    check('A 注册占住用户名 → 202', first.res.status === 202, `got ${first.res.status}`)
+    const collide = await call('POST', '/api/auth/register', {
+      body: { username: held, email: mailAddress('holdsecond'), password: 'HoldPassw0rd1', confirm: 'HoldPassw0rd1' },
+    })
+    check('同名不同邮箱 → 409 USERNAME_PENDING', collide.res.status === 409 && collide.json?.error?.code === 'USERNAME_PENDING', `got ${collide.res.status}`)
+    const renamed = unique('holdnext')
+    const rename = await call('POST', '/api/auth/register', {
+      body: { username: renamed, email: firstEmail, password: 'HoldPassw0rd1', confirm: 'HoldPassw0rd1' },
+    })
+    check('同邮箱换用户名重提交 → 202（不是冲突）', rename.res.status === 202, `got ${rename.res.status}`)
+    const freed = await call('POST', '/api/auth/register', {
+      body: { username: held, email: mailAddress('holdthird'), password: 'HoldPassw0rd1', confirm: 'HoldPassw0rd1' },
+    })
+    check('改名后旧用户名立即释放 → 202', freed.res.status === 202, `got ${freed.res.status}`)
+  }
+
   section('找回密码（邮件链接改密）')
   {
     // 独立账号，避免影响后面依赖 alice 会话的用例
@@ -277,6 +300,61 @@ async function main() {
       body: { token: 'bogus-token-bogus-token-bogus-token', password: 'CarolPassw0rd3', confirm: 'CarolPassw0rd3' },
     })
     check('伪造重置 token → 400 TOKEN_INVALID', fake.res.status === 400 && fake.json?.error?.code === 'TOKEN_INVALID')
+  }
+
+  section('修改绑定邮箱（两步验证）')
+  {
+    const dave = await registerVerified('mxmail', 'DavePassw0rd1')
+    const freshEmail = mailAddress('newmail')
+
+    const noAuth = await call('POST', '/api/me/email', { body: { email: freshEmail, password: dave.password } })
+    check('未登录申请改邮箱 → 401', noAuth.res.status === 401, `got ${noAuth.res.status}`)
+    const wrongPwd = await call('POST', '/api/me/email', {
+      jar: dave.jar,
+      body: { email: freshEmail, password: 'WrongPassw0rd1' },
+    })
+    check('当前密码错 → 400 INVALID_PASSWORD', wrongPwd.res.status === 400 && wrongPwd.json?.error?.code === 'INVALID_PASSWORD')
+    const sameEmail = await call('POST', '/api/me/email', {
+      jar: dave.jar,
+      body: { email: dave.email, password: dave.password },
+    })
+    check('改成当前同一邮箱 → 409 EMAIL_UNAVAILABLE', sameEmail.res.status === 409 && sameEmail.json?.error?.code === 'EMAIL_UNAVAILABLE')
+    const crossSite = await call('POST', '/api/me/email', {
+      jar: dave.jar,
+      headers: { origin: 'https://evil.example' },
+      body: { email: freshEmail, password: dave.password },
+    })
+    check('跨站 Origin → 403', crossSite.res.status === 403, `got ${crossSite.res.status}`)
+
+    const apply = await call('POST', '/api/me/email', { jar: dave.jar, body: { email: freshEmail, password: dave.password } })
+    check('申请改邮箱 → 202', apply.res.status === 202 && apply.json?.email === freshEmail, `got ${apply.res.status}`)
+    const confirmMail = await waitForMail(freshEmail)
+    check('新邮箱收到确认信', confirmMail.subject.includes('修改') && confirmMail.subject.includes('邮箱'), confirmMail.subject)
+    const link = confirmMail.text.match(/https?:\/\/\S+?\/verify-email\?token=[A-Za-z0-9_-]+/)?.[0]
+    const token = link ? new URL(link).searchParams.get('token') : null
+    check('确认信含 verify-email 链接', Boolean(link))
+
+    const confirm = await call('POST', '/api/auth/confirm-email-change', { body: { token } })
+    check('确认链接 → 200 且返回新邮箱', confirm.res.status === 200 && confirm.json?.email === freshEmail, `got ${confirm.res.status}`)
+    const reuse = await call('POST', '/api/auth/confirm-email-change', { body: { token } })
+    check('确认链接只能用一次 → 400 TOKEN_INVALID', reuse.res.status === 400 && reuse.json?.error?.code === 'TOKEN_INVALID')
+
+    const notice = await waitForMail(dave.email)
+    check('旧邮箱收到“邮箱已修改”提醒', notice.subject.includes('已修改'), notice.subject)
+    const mePage = await call('GET', '/me', { jar: dave.jar })
+    check('/me 展示新绑定邮箱', mePage.res.status === 200 && mePage.text.includes(freshEmail) && mePage.text.includes('绑定邮箱'))
+    const login = await call('POST', '/api/auth/login', { body: { username: dave.username, password: dave.password } })
+    check('改邮箱不影响用户名登录 → 200', login.res.status === 200)
+
+    const beforeOld = (await readdir(MAIL_DIR).catch(() => [])).length
+    const forgotOld = await call('POST', '/api/auth/forgot-password', { body: { email: dave.email } })
+    check('旧邮箱已解绑：找回仍统一 202（防枚举）', forgotOld.res.status === 202)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    check('旧邮箱不再收到重置信', (await readdir(MAIL_DIR).catch(() => [])).length === beforeOld)
+    const forgotNew = await call('POST', '/api/auth/forgot-password', { body: { email: freshEmail } })
+    check('新邮箱可申请找回 → 202', forgotNew.res.status === 202)
+    const resetMail = await waitForMail(freshEmail)
+    check('新邮箱收到重置信', resetMail.subject.includes('重置'), resetMail.subject)
   }
 
   section('收藏')

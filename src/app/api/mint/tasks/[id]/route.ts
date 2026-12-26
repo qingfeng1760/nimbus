@@ -24,7 +24,7 @@ export const PATCH = withRoute<Context>(async (request: NextRequest, context: Co
   assertSameOrigin(request)
   const { id: rawId } = await context.params
   const taskId = parseTaskId(rawId)
-  const limit = consumeRateLimit(`mint:user:${user.id}`, LIMITS.userWrite)
+  const limit = await consumeRateLimit(`mint:user:${user.id}`, LIMITS.userWrite)
   if (!limit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many task writes', { retryAfter: limit.retryAfter })
   }
@@ -95,7 +95,7 @@ export const DELETE = withRoute<Context>(async (request: NextRequest, context: C
   assertSameOrigin(request)
   const { id: rawId } = await context.params
   const taskId = parseTaskId(rawId)
-  const limit = consumeRateLimit(`mint:user:${user.id}`, LIMITS.userWrite)
+  const limit = await consumeRateLimit(`mint:user:${user.id}`, LIMITS.userWrite)
   if (!limit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many task writes', { retryAfter: limit.retryAfter })
   }

@@ -4,7 +4,11 @@ import { join } from 'node:path'
 /** e2e 服务端用 MAIL_CAPTURE_DIR 把信件写成 JSON，这里读回验证链接。 */
 const MAIL_DIR = process.env.MAIL_CAPTURE_DIR ?? '.data/e2e-mail'
 
-async function waitForLink(to: string, kind: 'verify' | 'reset-password', timeoutMs: number): Promise<{ path: string }> {
+async function waitForLink(
+  to: string,
+  kind: 'verify' | 'reset-password' | 'verify-email',
+  timeoutMs: number,
+): Promise<{ path: string }> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     const files = (await readdir(MAIL_DIR).catch(() => []))
@@ -30,4 +34,9 @@ export function waitForVerificationPath(to: string, timeoutMs = 15_000): Promise
 
 export function waitForResetPath(to: string, timeoutMs = 15_000): Promise<{ path: string }> {
   return waitForLink(to, 'reset-password', timeoutMs)
+}
+
+/** 修改绑定邮箱的确认链接（/verify-email?token=…）。 */
+export function waitForConfirmEmailPath(to: string, timeoutMs = 15_000): Promise<{ path: string }> {
+  return waitForLink(to, 'verify-email', timeoutMs)
 }

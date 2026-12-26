@@ -14,7 +14,7 @@ export const runtime = 'nodejs'
  */
 export const GET = withRoute(async (request: NextRequest) => {
   const ip = getClientIp(request)
-  const limit = consumeRateLimit(`weather:ip:${ip}`, LIMITS.weatherIp)
+  const limit = await consumeRateLimit(`weather:ip:${ip}`, LIMITS.weatherIp)
   if (!limit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many weather requests', { retryAfter: limit.retryAfter })
   }

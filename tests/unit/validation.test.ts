@@ -3,6 +3,8 @@ import {
   adminGuestbookQuerySchema,
   adminGuestbookUpdateSchema,
   appearanceSchema,
+  confirmEmailChangeSchema,
+  emailChangeSchema,
   assertSameOrigin,
   favoriteSlugSchema,
   guestbookListQuerySchema,
@@ -23,6 +25,28 @@ import {
   weatherQuerySchema,
 } from '@/lib/validation'
 import { AppError } from '@/lib/errors'
+
+describe('emailChangeSchema', () => {
+  it('接受“当前密码 + 合法新邮箱”', () => {
+    const ok = emailChangeSchema.safeParse({ password: 'QaPassw0rd!', email: 'New.Mail@Example.COM' })
+    expect(ok.success).toBe(true)
+    if (ok.success) expect(ok.data.email).toBe('new.mail@example.com')
+  })
+
+  it('拒绝空密码、非法邮箱与超长邮箱', () => {
+    expect(emailChangeSchema.safeParse({ password: '', email: 'a@b.co' }).success).toBe(false)
+    expect(emailChangeSchema.safeParse({ password: 'x', email: 'not-an-email' }).success).toBe(false)
+    expect(
+      emailChangeSchema.safeParse({ password: 'x', email: `${'a'.repeat(250)}@example.com` }).success,
+    ).toBe(false)
+  })
+
+  it('确认链接 token 与注册验证同一格式', () => {
+    expect(confirmEmailChangeSchema.safeParse({ token: 'a'.repeat(43) }).success).toBe(true)
+    expect(confirmEmailChangeSchema.safeParse({ token: 'short' }).success).toBe(false)
+    expect(confirmEmailChangeSchema.safeParse({ token: 'a b'.repeat(10) }).success).toBe(false)
+  })
+})
 
 describe('usernameSchema', () => {
   it('接受 3 / 20 位合法账号', () => {

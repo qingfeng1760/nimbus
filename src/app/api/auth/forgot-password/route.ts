@@ -24,14 +24,14 @@ export const POST = withRoute(async (request: NextRequest) => {
   assertSameOrigin(request)
 
   const ip = getClientIp(request)
-  const ipLimit = consumeRateLimit(`forgot:ip:${ip}`, LIMITS.forgotIp)
+  const ipLimit = await consumeRateLimit(`forgot:ip:${ip}`, LIMITS.forgotIp)
   if (!ipLimit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many password reset requests', { retryAfter: ipLimit.retryAfter })
   }
 
   const data = await parseJsonBody(request, forgotPasswordSchema)
   const email = data.email
-  const emailLimit = consumeRateLimit(`forgot:email:${email}`, LIMITS.forgotEmail)
+  const emailLimit = await consumeRateLimit(`forgot:email:${email}`, LIMITS.forgotEmail)
   if (!emailLimit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many password reset requests', { retryAfter: emailLimit.retryAfter })
   }

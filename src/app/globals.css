@@ -500,6 +500,19 @@ a.info-value:hover{color:var(--brand-text)}
 .panel{max-width:560px;background:var(--surface);border:1px solid var(--card-border);border-radius:var(--radius-xl);
   padding:24px;box-shadow:var(--shadow-sm)}
 .panel-desc{color:var(--text-muted);font-size:14px;margin-bottom:16px}
+.me-subhead{margin:28px 0 12px;font-size:15px;font-weight:600;letter-spacing:-.005em}
+.email-panel .panel-desc{margin-bottom:8px}
+.email-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 4px;font-size:15px;line-height:1.5}
+.email-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:var(--brand-soft);
+  color:var(--brand-text);font-size:12px;font-weight:500;line-height:1.6}
+.email-empty{color:var(--text-muted)}
+.email-pending{margin:14px 0 0;padding:10px 12px;border-radius:var(--radius-sm);background:var(--surface-2);
+  font-size:13px;line-height:1.6}
+.email-pending-hint{display:block;margin-top:4px;color:var(--text-muted)}
+.email-form{margin-top:16px}
+.email-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.email-form .email-actions{margin-top:0}
+
 .panel .field:last-of-type{margin-bottom:20px}
 .segmented{display:inline-flex;gap:4px;padding:4px;border-radius:var(--radius-md);background:var(--surface-2)}
 .segmented button{

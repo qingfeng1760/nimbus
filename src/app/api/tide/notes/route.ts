@@ -43,7 +43,7 @@ export const GET = withRoute(async () => {
 export const POST = withRoute(async (request: NextRequest) => {
   const { user } = await requireUser()
   assertSameOrigin(request)
-  const limit = consumeRateLimit(`tide:user:${user.id}`, LIMITS.userWrite)
+  const limit = await consumeRateLimit(`tide:user:${user.id}`, LIMITS.userWrite)
   if (!limit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many note writes', { retryAfter: limit.retryAfter })
   }

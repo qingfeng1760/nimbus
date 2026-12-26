@@ -25,7 +25,7 @@ export const PATCH = withRoute<Context>(async (request: NextRequest, context: Co
   assertSameOrigin(request)
   const { id: rawId } = await context.params
   const noteId = parseNoteId(rawId)
-  const limit = consumeRateLimit(`tide:user:${user.id}`, LIMITS.userWrite)
+  const limit = await consumeRateLimit(`tide:user:${user.id}`, LIMITS.userWrite)
   if (!limit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many note writes', { retryAfter: limit.retryAfter })
   }
@@ -67,7 +67,7 @@ export const DELETE = withRoute<Context>(async (request: NextRequest, context: C
   assertSameOrigin(request)
   const { id: rawId } = await context.params
   const noteId = parseNoteId(rawId)
-  const limit = consumeRateLimit(`tide:user:${user.id}`, LIMITS.userWrite)
+  const limit = await consumeRateLimit(`tide:user:${user.id}`, LIMITS.userWrite)
   if (!limit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many note writes', { retryAfter: limit.retryAfter })
   }

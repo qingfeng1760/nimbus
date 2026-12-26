@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { waitForResetPath, waitForVerificationPath } from './helpers/mail'
+import { waitForConfirmEmailPath, waitForResetPath, waitForVerificationPath } from './helpers/mail'
 
 async function login(page: Page, username: string, password: string) {
   await page.locator('#loginAccount').fill(username)
@@ -187,6 +187,41 @@ test('我的：改密原密码错误提示、外观三选', async ({ page }) => 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.locator('.segmented button').filter({ hasText: '跟随系统' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+})
+
+test('我的：绑定邮箱展示与修改（去新邮箱确认后生效）', async ({ page }) => {
+  const newEmail = `e2e.mail.${Date.now().toString(36)}@example.com`
+
+  await page.goto('/login?next=/me')
+  await login(page, 'qa_bob', 'QaPassw0rd!')
+  await expect(page).toHaveURL(/\/me$/)
+
+  const panel = page.locator('.email-panel')
+  await expect(panel).toBeVisible()
+  await expect(panel).toContainText('绑定邮箱')
+  await expect(panel).toContainText('还没绑定邮箱')
+
+  await panel.getByRole('button', { name: '修改邮箱' }).click()
+  await page.fill('#meNewEmail', newEmail)
+  await page.fill('#meEmailPassword', 'WrongPassw0rd9')
+  await page.getByRole('button', { name: '发送确认邮件' }).click()
+  await expect(panel.locator('.form-error')).toHaveText('原密码不正确')
+
+  await page.fill('#meEmailPassword', 'QaPassw0rd!')
+  await page.getByRole('button', { name: '发送确认邮件' }).click()
+  await expect(page.locator('.toast-msg').last()).toContainText('确认邮件已发到')
+  await expect(panel.locator('.email-pending')).toContainText(newEmail)
+
+  // 打开新邮箱里的确认链接
+  const confirm = await waitForConfirmEmailPath(newEmail)
+  await page.goto(confirm.path)
+  await expect(page.locator('.verify-card')).toHaveAttribute('data-state', 'success', { timeout: 20_000 })
+  await expect(page.locator('.verify-text')).toContainText('邮箱已修改')
+
+  await page.goto('/me')
+  await expect(page.locator('.email-panel')).toContainText(newEmail)
+  await expect(page.locator('#meCurrentEmail')).toHaveText(newEmail)
+  await expect(page.locator('.email-panel')).not.toContainText('还没绑定邮箱')
 })
 
 test.describe('移动端', () => {

@@ -22,7 +22,7 @@ export const POST = withRoute(async (request: NextRequest) => {
   assertSameOrigin(request)
 
   const ip = getClientIp(request)
-  const limit = consumeRateLimit(`reset:ip:${ip}`, LIMITS.resetIp)
+  const limit = await consumeRateLimit(`reset:ip:${ip}`, LIMITS.resetIp)
   if (!limit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many reset attempts', { retryAfter: limit.retryAfter })
   }

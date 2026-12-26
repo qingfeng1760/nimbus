@@ -49,7 +49,7 @@ export const GET = withRoute(async () => {
 export const POST = withRoute(async (request: NextRequest) => {
   const { user } = await requireUser()
   assertSameOrigin(request)
-  const limit = consumeRateLimit(`mint:user:${user.id}`, LIMITS.userWrite)
+  const limit = await consumeRateLimit(`mint:user:${user.id}`, LIMITS.userWrite)
   if (!limit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many task writes', { retryAfter: limit.retryAfter })
   }

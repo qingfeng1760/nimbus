@@ -31,7 +31,7 @@ function lockDurationMs(failedCount: number): number {
 export const POST = withRoute(async (request: NextRequest) => {
   assertSameOrigin(request)
   const ip = getClientIp(request)
-  const limit = consumeRateLimit(`login:ip:${ip}`, LIMITS.loginIp)
+  const limit = await consumeRateLimit(`login:ip:${ip}`, LIMITS.loginIp)
   if (!limit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many login attempts', { retryAfter: limit.retryAfter })
   }

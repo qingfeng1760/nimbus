@@ -29,6 +29,8 @@ export const errorText: Record<string, DictKey> = {
   RATE_LIMITED: 'login.error.rateLimited',
   REGISTRATION_CLOSED: 'login.error.closed',
   TOKEN_INVALID: 'common.error.tokenInvalid',
+  USERNAME_PENDING: 'common.error.usernamePending',
+  EMAIL_UNAVAILABLE: 'common.error.emailUnavailable',
   MAIL_NOT_CONFIGURED: 'common.error.mailNotConfigured',
   BAD_ORIGIN: 'common.error.badRequest',
   NOT_FOUND: 'common.error.notFound',

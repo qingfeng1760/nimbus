@@ -92,6 +92,17 @@ export const resetPasswordSchema = z
     }
   })
 
+/**
+ * 修改绑定邮箱：必须带当前密码（防止会话被盗后直接改走邮箱），新邮箱沿用注册同一套校验。
+ * 确认走邮件链接，token 与注册验证同一格式。
+ */
+export const emailChangeSchema = z.object({
+  password: z.string().min(1, '请输入当前密码').max(128),
+  email: emailSchema,
+})
+
+export const confirmEmailChangeSchema = z.object({ token: mailTokenSchema })
+
 export const loginSchema = z.object({
   username: z.string().trim().min(1).max(64),
   password: z.string().min(1).max(128),

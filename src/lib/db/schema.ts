@@ -67,6 +67,8 @@ export const pendingSignups = pgTable(
   (t) => [
     index('pending_signups_expiry_idx').on(t.expiresAt),
     index('pending_signups_username_idx').on(t.usernameLower),
+    // 24 小时内占住用户名：注册时就告诉重名，不必等到点验证链接才发现
+    unique('pending_signups_username_lower_unique').on(t.usernameLower),
   ],
 )
 
@@ -89,6 +91,43 @@ export const passwordResetTokens = pgTable(
     index('password_reset_user_idx').on(t.userId),
     index('password_reset_expiry_idx').on(t.expiresAt),
   ],
+)
+
+/**
+ * email_change_requests：修改绑定邮箱的确认令牌（两步验证，24 小时有效）。
+ * 一个用户同时只有一条；只存 sha256(token)，明文只出现在发往新邮箱的链接里。
+ */
+export const emailChangeRequests = pgTable(
+  'email_change_requests',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: bigint('user_id', { mode: 'number' })
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    newEmail: varchar('new_email', { length: 254 }).notNull(),
+    tokenHash: char('token_hash', { length: 64 }).notNull().unique(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('email_change_expiry_idx').on(t.expiresAt),
+    index('email_change_new_email_idx').on(t.newEmail),
+  ],
+)
+
+/**
+ * rate_limit_hits：跨进程/重启共享的滑动窗口限流记录（一次请求一行）。
+ * 只存规则 key 与时间戳，不含身份信息；清理任务删除 24 小时前的行。
+ */
+export const rateLimitHits = pgTable(
+  'rate_limit_hits',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    key: varchar('key', { length: 160 }).notNull(),
+    ts: timestamp('ts', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('rate_limit_hits_key_ts_idx').on(t.key, t.ts)],
 )
 
 /** sessions：只存 sha256(token)，不存明文。 */
@@ -219,6 +258,8 @@ export const schema = {
   users,
   pendingSignups,
   passwordResetTokens,
+  emailChangeRequests,
+  rateLimitHits,
   sessions,
   favorites,
   auditLogs,

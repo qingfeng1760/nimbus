@@ -21,7 +21,7 @@ export const POST = withRoute(async (request: NextRequest) => {
   assertSameOrigin(request)
 
   const ip = getClientIp(request)
-  const ipLimit = consumeRateLimit(`resend:ip:${ip}`, LIMITS.resendIp)
+  const ipLimit = await consumeRateLimit(`resend:ip:${ip}`, LIMITS.resendIp)
   if (!ipLimit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many resend attempts', { retryAfter: ipLimit.retryAfter })
   }
@@ -29,7 +29,7 @@ export const POST = withRoute(async (request: NextRequest) => {
   const data = await parseJsonBody(request, resendVerificationSchema)
   const email = data.email
 
-  const emailLimit = consumeRateLimit(`resend:email:${email}`, LIMITS.registerEmail)
+  const emailLimit = await consumeRateLimit(`resend:email:${email}`, LIMITS.registerEmail)
   if (!emailLimit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many resend attempts', { retryAfter: emailLimit.retryAfter })
   }

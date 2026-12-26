@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, lte, or, sql } from 'drizzle-orm'
 import { withRoute, json } from '@/lib/http'
 import { AppError } from '@/lib/errors'
 import { getDb } from '@/lib/db'
@@ -28,7 +28,7 @@ export const POST = withRoute(async (request: NextRequest) => {
   }
 
   const ip = getClientIp(request)
-  const ipLimit = consumeRateLimit(`register:ip:${ip}`, LIMITS.registerIp)
+  const ipLimit = await consumeRateLimit(`register:ip:${ip}`, LIMITS.registerIp)
   if (!ipLimit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many registration attempts', { retryAfter: ipLimit.retryAfter })
   }
@@ -42,7 +42,7 @@ export const POST = withRoute(async (request: NextRequest) => {
 
   const email = data.email
   // 同一邮箱 3 次/时、6 次/天：防止拿别人的邮箱刷信
-  const emailLimit = consumeRateLimit(`register:email:${email}`, LIMITS.registerEmail)
+  const emailLimit = await consumeRateLimit(`register:email:${email}`, LIMITS.registerEmail)
   if (!emailLimit.allowed) {
     throw new AppError('RATE_LIMITED', 429, 'Too many registration attempts', { retryAfter: emailLimit.retryAfter })
   }
@@ -82,13 +82,53 @@ export const POST = withRoute(async (request: NextRequest) => {
   const passwordHash = await hashPassword(data.password)
   const { token, tokenHash, expiresAt } = newEmailToken()
 
-  await db
-    .insert(pendingSignups)
-    .values({ email, username: data.username, usernameLower, passwordHash, tokenHash, expiresAt })
-    .onConflictDoUpdate({
-      target: pendingSignups.email,
-      set: { username: data.username, usernameLower, passwordHash, tokenHash, expiresAt, createdAt: sql`now()` },
+  // 用户名在待验证阶段占位：先清掉过期记录，再检查是否被别人占着。
+  // 这样重名在注册时就能告诉用户，而不是等 24 小时后点链接才失败。
+  try {
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(pendingSignups)
+        .where(
+          and(
+            or(eq(pendingSignups.usernameLower, usernameLower), eq(pendingSignups.email, email)),
+            lte(pendingSignups.expiresAt, new Date()),
+          ),
+        )
+
+      const heldByOther = await tx
+        .select({ email: pendingSignups.email, expiresAt: pendingSignups.expiresAt })
+        .from(pendingSignups)
+        .where(eq(pendingSignups.usernameLower, usernameLower))
+        .limit(1)
+      if (heldByOther.length > 0 && heldByOther[0]!.email !== email) {
+        throw new AppError('USERNAME_PENDING', 409, 'Username is pending verification by another signup')
+      }
+
+      const existingPending = await tx
+        .select({ id: pendingSignups.id })
+        .from(pendingSignups)
+        .where(eq(pendingSignups.email, email))
+        .limit(1)
+      if (existingPending.length > 0) {
+        await tx
+          .update(pendingSignups)
+          .set({ username: data.username, usernameLower, passwordHash, tokenHash, expiresAt, createdAt: sql`now()` })
+          .where(eq(pendingSignups.id, existingPending[0]!.id))
+        return
+      }
+
+      await tx
+        .insert(pendingSignups)
+        .values({ email, username: data.username, usernameLower, passwordHash, tokenHash, expiresAt })
     })
+  } catch (error) {
+    if (error instanceof AppError) throw error
+    // 并发下唯一约束兜底：用户名被别人抢先占住
+    if ((error as { code?: string }).code === '23505') {
+      throw new AppError('USERNAME_PENDING', 409, 'Username is pending verification by another signup')
+    }
+    throw error
+  }
 
   await sendMail(
     verificationMail({ to: email, username: data.username, link: `${origin}/verify?token=${token}` }),
