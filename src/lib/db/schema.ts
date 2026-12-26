@@ -1,0 +1,182 @@
+import { sql } from 'drizzle-orm'
+import {
+  bigint,
+  bigserial,
+  char,
+  doublePrecision,
+  index,
+  inet,
+  jsonb,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  varchar,
+} from 'drizzle-orm/pg-core'
+
+/** users：账号与会话/收藏的属主。见 PRD 9.1 / 开发全流程 4.5。 */
+export const users = pgTable(
+  'users',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    username: varchar('username', { length: 20 }).notNull(),
+    usernameLower: varchar('username_lower', { length: 20 }).notNull().unique(),
+    passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+    displayName: varchar('display_name', { length: 32 }),
+    avatarUrl: varchar('avatar_url', { length: 512 }),
+    role: varchar('role', { length: 16 }).notNull().default('member'),
+    status: varchar('status', { length: 16 }).notNull().default('active'),
+    failedCount: smallint('failed_count').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+    lastLoginIp: inet('last_login_ip'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [index('users_created_idx').on(t.createdAt.desc())],
+)
+
+/** sessions：只存 sha256(token)，不存明文。 */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: bigint('user_id', { mode: 'number' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: char('token_hash', { length: 64 }).notNull().unique(),
+    userAgent: varchar('user_agent', { length: 255 }),
+    ip: inet('ip'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('sessions_user_idx').on(t.userId),
+    index('sessions_expiry_idx').on(t.expiresAt),
+  ],
+)
+
+/** favorites：内容不在库，item_slug 不建外键；主键天然幂等。 */
+export const favorites = pgTable(
+  'favorites',
+  {
+    userId: bigint('user_id', { mode: 'number' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    itemSlug: varchar('item_slug', { length: 64 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.itemSlug], name: 'favorites_user_id_item_slug_pk' }),
+    index('favorites_user_idx').on(t.userId, t.createdAt.desc()),
+  ],
+)
+
+/** audit_logs：安全审计，保留 90 天。meta 只放脱敏后的白名单字段。 */
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: bigint('user_id', { mode: 'number' }),
+    action: varchar('action', { length: 32 }).notNull(),
+    ip: inet('ip'),
+    ua: varchar('ua', { length: 255 }),
+    meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('audit_created_idx').on(t.createdAt.desc()),
+    index('audit_user_idx').on(t.userId, t.createdAt.desc()),
+  ],
+)
+
+/** user_preferences：账号外观偏好，一个用户至多一行（主键即外键）。见方案 3.9.1。 */
+export const userPreferences = pgTable('user_preferences', {
+  userId: bigint('user_id', { mode: 'number' })
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  theme: varchar('theme', { length: 16 }).notNull().default('system'),
+  accent: varchar('accent', { length: 7 }).notNull().default('#2563EB'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
+/** guestbook_messages：雾岛留言；status = visible | pending | hidden。见方案 3.1。 */
+export const guestbookMessages = pgTable(
+  'guestbook_messages',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: bigint('user_id', { mode: 'number' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    body: varchar('body', { length: 500 }).notNull(),
+    status: varchar('status', { length: 16 }).notNull().default('visible'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('guestbook_status_created_idx').on(t.status, t.createdAt.desc()),
+    index('guestbook_user_created_idx').on(t.userId, t.createdAt.desc()),
+  ],
+)
+
+/** tide_notes：笔记，软删除（deleted_at 非空即视为已删）。见方案 3.8。 */
+export const tideNotes = pgTable(
+  'tide_notes',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: bigint('user_id', { mode: 'number' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: varchar('title', { length: 200 }).notNull().default(''),
+    body: text('body').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (t) => [index('tide_user_updated_idx').on(t.userId, t.updatedAt.desc())],
+)
+
+/** mint_tasks：看板任务；position 同列内升序。见方案 3.6。 */
+export const mintTasks = pgTable(
+  'mint_tasks',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: bigint('user_id', { mode: 'number' })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: varchar('title', { length: 200 }).notNull(),
+    notes: text('notes').notNull().default(''),
+    status: varchar('status', { length: 16 }).notNull().default('todo'),
+    tag: varchar('tag', { length: 32 }).notNull().default(''),
+    priority: varchar('priority', { length: 16 }).notNull().default('normal'),
+    position: doublePrecision('position').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('mint_user_status_pos_idx').on(t.userId, t.status, t.position),
+    index('mint_user_updated_idx').on(t.userId, t.updatedAt.desc()),
+  ],
+)
+
+export const schema = {
+  users,
+  sessions,
+  favorites,
+  auditLogs,
+  userPreferences,
+  guestbookMessages,
+  tideNotes,
+  mintTasks,
+}
+
+export type User = typeof users.$inferSelect
+export type Session = typeof sessions.$inferSelect
+export type Favorite = typeof favorites.$inferSelect
+export type UserPreference = typeof userPreferences.$inferSelect
+export type GuestbookMessage = typeof guestbookMessages.$inferSelect
+export type TideNote = typeof tideNotes.$inferSelect
+export type MintTask = typeof mintTasks.$inferSelect

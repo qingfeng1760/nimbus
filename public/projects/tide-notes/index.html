@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tide 笔记 · Nimbus 作品</title>
+<meta name="description" content="离线优先的极简笔记，写完就同步。">
+<!-- canonical 使用规范地址 /projects/tide-notes/；旧 /index.html 会 301 到这里 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nimbus">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="Tide 笔记 · Nimbus 作品">
+<meta property="og:description" content="离线优先的极简笔记，写完就同步。">
+<meta property="og:url" content="https://nimbus.icu/projects/tide-notes/">
+<meta property="og:image" content="https://nimbus.icu/og/project-tide-notes.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tide 笔记 · Nimbus 作品">
+<meta name="twitter:description" content="离线优先的极简笔记，写完就同步。">
+<meta name="twitter:image" content="https://nimbus.icu/og/project-tide-notes.png">
+<link rel="canonical" href="https://nimbus.icu/projects/tide-notes/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Tide 笔记","description":"离线优先的极简笔记，写完就同步。","url":"https://nimbus.icu/projects/tide-notes/","image":"https://nimbus.icu/og/project-tide-notes.png"}</script>
+<!--
+  背景：离线优先的极简笔记，写完就同步。
+  页面：标题 / 舞台（左侧笔记列表 + 右侧编辑器） / 页脚；移动端在「列表」与「编辑」之间切换。
+  数据：游客存本机（localStorage nimbus:tide:notes，多条）；登录后读写本站 /api/tide/notes。
+        登录态只在 document.cookie 含 nimbus_auth=1 时才探测 /api/auth/me，401/404/网络错一律静默当游客。
+  保存：输入防抖 600ms；新建笔记在内容非空之前不发 POST，拿到服务端 id 后走 PATCH；
+        切换 / 删除笔记前先清掉未完成的防抖定时器并把待写内容 flush 到「它自己那条」，绝不串写。
+  合并：登录后若本机还有笔记，逐条 POST 进账号（按 title+body 去重）；全部成功清本机并提示，
+        失败保留本机供下次重试（横幅里给重试入口）。
+  安全：用户内容一律 textContent / DOM API 渲染；零外部请求（无 CDN / 字体 / 图片）。
+-->
+<script>
+/* 主题冷启动：读主站 cookie，没有则跟随系统，避免先浅后深闪一下 */
+(function(){try{
+  var m=document.cookie.match(/(?:^|;\s*)theme=(light|dark)/), d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches
+  var t=m?m[1]:(d?'dark':'light'), r=document.documentElement
+  r.dataset.theme=t; r.style.colorScheme=t
+}catch(e){}})()
+</script>
+<link rel="stylesheet" href="./tide-notes.css">
+<script src="./tide-notes.js" defer></script>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+</head>
+<body data-view="list" data-mode="guest">
+<main class="wrap">
+  <header class="bar">
+    <a class="back" href="/works" data-nimbus-back>← 返回作品集</a>
+    <span class="note">Nimbus · 作品</span>
+  </header>
+
+  <header class="head">
+    <h1>Tide 笔记</h1>
+    <p class="lead">离线优先的极简笔记，写完就同步。</p>
+    <ul class="tags"><li class="tag">网站</li><li class="tag">开源</li></ul>
+  </header>
+
+  <section class="stage" aria-label="Tide 笔记">
+    <div class="top">
+      <div>
+        <p class="kicker" id="tdKicker">TIDE · 本地草稿</p>
+        <h2 class="title">我的笔记</h2>
+      </div>
+      <div class="top-right">
+        <span class="pill" id="tdMode" data-mode="guest">本地保存</span>
+        <svg class="wave" viewBox="0 0 120 24" aria-hidden="true" focusable="false"><path d="M2 15c11-8 19 8 30 0s19 8 30 0 19 8 30 0 18 8 26 2"/></svg>
+      </div>
+    </div>
+
+    <!-- 合并 / 读取失败横幅：有内容时才显示 -->
+    <div class="banner" id="tdMerge" role="status" aria-live="polite" hidden>
+      <p class="banner-text" id="tdMergeText"></p>
+      <button class="btn btn--soft" id="tdMergeRetry" type="button">重试合并</button>
+    </div>
+    <div class="banner banner--warn" id="tdLoad" role="alert" hidden>
+      <p class="banner-text" id="tdLoadText"></p>
+      <button class="btn btn--soft" id="tdLoadRetry" type="button">重新读取</button>
+    </div>
+
+    <div class="panes">
+      <aside class="list-pane" aria-label="笔记列表">
+        <div class="list-head">
+          <button class="btn btn--primary" id="tdNew" type="button">新建笔记</button>
+          <form id="tdSearchForm" role="search" novalidate>
+            <label class="sr-only" for="tdSearch">搜索笔记</label>
+            <input class="input" id="tdSearch" type="search" name="q" placeholder="搜索标题或内容"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+                   maxlength="120" aria-controls="tdList">
+          </form>
+        </div>
+        <p class="list-meta" id="tdCount">共 0 条</p>
+        <p class="list-meta" id="tdLoading" role="status" hidden>正在读取账号笔记…</p>
+        <ul class="notes" id="tdList" aria-label="笔记列表"></ul>
+
+        <div class="empty" id="tdEmpty" hidden>
+          <strong>还没有笔记</strong>
+          新建一条，从一句话开始；不登录也会保存在这台设备上。
+          <br>
+          <button class="btn btn--soft" id="tdNewEmpty" type="button">新建第一条</button>
+        </div>
+        <div class="empty" id="tdNoResult" hidden>
+          <strong id="tdNoResultTitle">没有匹配的笔记</strong>
+          换个关键词，或清空搜索看全部笔记。
+          <br>
+          <button class="btn btn--soft" id="tdClearSearch" type="button">清空搜索</button>
+        </div>
+
+        <div class="list-foot" id="tdAuth"></div>
+      </aside>
+
+      <section class="editor-pane" aria-label="笔记编辑器">
+        <div class="editor-empty" id="tdEditorEmpty" hidden>
+          <strong>还没有打开笔记</strong>
+          从左侧选一条，或新建一条。
+          <br>
+          <button class="btn btn--soft" id="tdNewBlank" type="button">新建笔记</button>
+        </div>
+
+        <div class="editor-body" id="tdEditorBody" hidden>
+          <button class="btn btn--ghost back-list" id="tdBack" type="button">← 笔记列表</button>
+          <div class="editor-head">
+            <label class="sr-only" for="tdTitle">笔记标题（可留空，自动用正文首行）</label>
+            <input class="title-input" id="tdTitle" type="text" maxlength="200" autocomplete="off"
+                   spellcheck="false" placeholder="标题（可选）" aria-describedby="tdTitleHint">
+            <p class="title-hint" id="tdTitleHint" hidden>标题留空时自动使用正文第一行</p>
+            <p class="editor-meta" id="tdMeta"></p>
+          </div>
+
+          <label class="sr-only" for="tdBody">笔记内容</label>
+          <textarea class="area" id="tdBody" maxlength="20000" spellcheck="false"
+                    placeholder="写点什么，离开也不会丢。"></textarea>
+
+          <div class="bottom">
+            <span class="saved" role="status" aria-live="polite">
+              <span class="dot" id="tdDot" data-state="saved" aria-hidden="true"></span>
+              <span class="saved-text" id="tdStatus">已保存</span>
+            </span>
+            <span class="bottom-actions">
+              <button class="btn btn--ghost" id="tdRetry" type="button" hidden>重试</button>
+              <button class="btn btn--danger" id="tdDelete" type="button">删除</button>
+            </span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Nimbus · 作品</span>
+    <code>/projects/tide-notes/</code>
+  </footer>
+</main>
+
+<dialog class="confirm" id="tdConfirm" aria-modal="true" aria-labelledby="tdConfirmTitle" aria-describedby="tdConfirmText">
+  <h2 class="confirm-title" id="tdConfirmTitle">删除这条笔记？</h2>
+  <p class="confirm-text" id="tdConfirmText">删除后无法恢复。</p>
+  <div class="confirm-actions">
+    <button class="btn" id="tdCancelDelete" type="button">取消</button>
+    <button class="btn btn--danger" id="tdDoDelete" type="button">删除</button>
+  </div>
+</dialog>
+
+<div class="toast" id="tdToast" role="status" aria-live="polite"></div>
+  <script src="/projects/nimbus-nav.js" defer></script>
+</body>
+</html>

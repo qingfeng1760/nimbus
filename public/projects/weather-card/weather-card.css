@@ -1,0 +1,324 @@
+/* 天气卡片 · Nimbus 作品
+ *
+ * 沿用原卡片配色/圆角/“会呼吸”的气质，只新增：查询控件、状态面板、同意面板、每类天气一套装饰动效。
+ * 动效约定：只动 transform / opacity；prefers-reduced-motion 全部停用；页面隐藏时 animation-play-state: paused。
+ * 素材约定：雨/雪粒子用内联 SVG data URI 平铺（CSP img-src 'self' data: 允许），不引任何外部图片/字体。
+ */
+
+[hidden]{display:none !important}
+
+:root{
+  color-scheme:light;
+  --bg:#F6FAFF; --surface:#FFFFFF; --surface-2:#F0F5FC;
+  --text:#0F172A; --muted:#64748B; --border:#E2E8F0;
+  --brand:#2563EB; --brand-text:#1D4ED8; --brand-soft:#EFF6FF; --brand-line:#C7DBFB;
+  --danger:#B42318; --danger-soft:#FFF5F4; --danger-line:#F3C9C3;
+  --shadow-card:0 1px 2px rgba(15,23,42,.04), 0 22px 48px -28px rgba(15,23,42,.22);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
+  --radius-md:16px; --radius-lg:22px;
+
+  /* 天气粒子（内部 data URI，平铺周期 = 动画位移，保证循环无缝） */
+  --rain-img:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='80'%3E%3Cg%20fill='%232563EB'%20fill-opacity='.34'%3E%3Crect%20x='5'%20y='6'%20width='1.5'%20height='22'/%3E%3Crect%20x='21'%20y='44'%20width='1.5'%20height='18'/%3E%3Crect%20x='37'%20y='10'%20width='1.5'%20height='26'/%3E%3Crect%20x='49'%20y='58'%20width='1.5'%20height='16'/%3E%3Crect%20x='13'%20y='70'%20width='1.5'%20height='8'/%3E%3C/g%3E%3C/svg%3E");
+  --snow-img:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='80'%20height='80'%3E%3Cg%20fill='%23FFFFFF'%20fill-opacity='.95'%3E%3Ccircle%20cx='12'%20cy='10'%20r='2.2'/%3E%3Ccircle%20cx='44'%20cy='4'%20r='1.6'/%3E%3Ccircle%20cx='68'%20cy='22'%20r='2.4'/%3E%3Ccircle%20cx='26'%20cy='38'%20r='1.8'/%3E%3Ccircle%20cx='58'%20cy='54'%20r='2.2'/%3E%3Ccircle%20cx='8'%20cy='62'%20r='1.5'/%3E%3Ccircle%20cx='40'%20cy='72'%20r='1.7'/%3E%3Ccircle%20cx='74'%20cy='66'%20r='1.4'/%3E%3C/g%3E%3C/svg%3E");
+  --fog-grad:linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.74) 28%, rgba(255,255,255,.94) 52%, rgba(255,255,255,0) 96%);
+  --star:rgba(37,99,235,.6);
+  --flash:rgba(255,255,255,.92);
+}
+
+[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#171A1F; --surface:#1E222A; --surface-2:#262B34;
+  --text:#F5F7FA; --muted:#A6B0BE; --border:#2E343E;
+  --brand:#2563EB; --brand-text:#7CB0FF; --brand-soft:#1B2638; --brand-line:#2E3A4C;
+  --danger:#FDA29B; --danger-soft:#251A1A; --danger-line:#5B2B2B;
+  --shadow-card:0 4px 18px -10px rgba(0,0,0,.5);
+  --rain-img:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='64'%20height='80'%3E%3Cg%20fill='%23BFD6FF'%20fill-opacity='.5'%3E%3Crect%20x='5'%20y='6'%20width='1.5'%20height='22'/%3E%3Crect%20x='21'%20y='44'%20width='1.5'%20height='18'/%3E%3Crect%20x='37'%20y='10'%20width='1.5'%20height='26'/%3E%3Crect%20x='49'%20y='58'%20width='1.5'%20height='16'/%3E%3Crect%20x='13'%20y='70'%20width='1.5'%20height='8'/%3E%3C/g%3E%3C/svg%3E");
+  --snow-img:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='80'%20height='80'%3E%3Cg%20fill='%23E7F0FF'%20fill-opacity='.9'%3E%3Ccircle%20cx='12'%20cy='10'%20r='2.2'/%3E%3Ccircle%20cx='44'%20cy='4'%20r='1.6'/%3E%3Ccircle%20cx='68'%20cy='22'%20r='2.4'/%3E%3Ccircle%20cx='26'%20cy='38'%20r='1.8'/%3E%3Ccircle%20cx='58'%20cy='54'%20r='2.2'/%3E%3Ccircle%20cx='8'%20cy='62'%20r='1.5'/%3E%3Ccircle%20cx='40'%20cy='72'%20r='1.7'/%3E%3Ccircle%20cx='74'%20cy='66'%20r='1.4'/%3E%3C/g%3E%3C/svg%3E");
+  --fog-grad:linear-gradient(90deg, rgba(196,214,241,0) 0%, rgba(196,214,241,.18) 28%, rgba(196,214,241,.26) 52%, rgba(196,214,241,0) 96%);
+  --star:rgba(255,255,255,.9);
+  --flash:rgba(226,238,255,.9);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:var(--font); font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,p{margin:0}
+a{color:inherit}
+::selection{background:var(--brand-soft); color:var(--brand-text)}
+:focus-visible{outline:2px solid var(--brand-text); outline-offset:2px; border-radius:8px}
+.sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0}
+.wrap{max-width:960px; margin:0 auto; padding:24px 16px 56px}
+.bar{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:28px}
+.back{display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 14px; border-radius:var(--radius-md); background:var(--brand-soft); color:var(--text); text-decoration:none; font-size:14px; font-weight:500}
+.back:hover{color:var(--brand-text)}
+.note{font-size:14px; color:var(--muted)}
+.head{margin-bottom:24px}
+h1{font-size:28px; line-height:1.2; letter-spacing:-.01em; margin-bottom:8px}
+.lead{color:var(--muted); max-width:52ch}
+.tags{display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 0; padding:0; list-style:none}
+.tag{display:inline-block; padding:5px 9px; border-radius:8px; background:var(--brand-soft); color:var(--brand-text); font-size:12px; line-height:1; font-weight:500}
+.foot{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:28px; color:var(--muted); font-size:13px}
+.foot code{font-size:11.5px; letter-spacing:-.01em}
+
+/* ---------- 舞台：控件 + 状态区 + 卡片 ---------- */
+.stage{
+  display:flex; flex-direction:column; align-items:center; gap:20px;
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:32px 24px;
+  box-shadow:var(--shadow-card);
+  background-image:radial-gradient(58% 78% at 50% 36%, rgba(37,99,235,.08), rgba(255,255,255,0) 74%);
+}
+[data-theme="dark"] .stage{
+  background-image:radial-gradient(58% 78% at 50% 36%, rgba(124,176,255,.1), rgba(0,0,0,0) 74%);
+}
+
+.controls{display:flex; flex-wrap:wrap; align-items:center; gap:10px; width:min(100%,420px)}
+.picker{display:flex; align-items:center; gap:8px; flex:1 1 236px; min-width:0}
+.input{
+  flex:1 1 auto; min-width:0; height:46px; padding:0 14px;
+  border:1px solid var(--border); border-radius:14px; background:var(--surface);
+  color:var(--text); font:inherit; font-size:15px;
+}
+.input::placeholder{color:var(--muted); opacity:.9}
+.input:hover{border-color:var(--brand-line)}
+.input:focus-visible{outline-offset:1px}
+
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:46px; padding:0 16px; border-radius:14px;
+  border:1px solid transparent; background:transparent; color:var(--text);
+  font:inherit; font-size:14.5px; font-weight:600; cursor:pointer; white-space:nowrap;
+  transition:background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+.btn:disabled{opacity:.55; cursor:progress}
+.btn--primary{background:var(--brand); color:#fff; box-shadow:0 12px 22px -14px rgba(37,99,235,.8)}
+.btn--primary:hover{background:#1D4ED8}
+.btn--primary:active{background:#1A45C0}
+.btn--ghost{background:var(--brand-soft); color:var(--brand-text); border-color:var(--brand-line)}
+.btn--ghost:hover{background:rgba(37,99,235,.14)}
+.icon{width:16px; height:16px; flex:none}
+
+.hint{flex:1 1 100%; margin:0; font-size:13px; line-height:1.55; color:var(--muted)}
+.hint:empty{display:none}
+.hint[data-tone="warn"]{color:var(--brand-text)}
+.hint[data-tone="error"]{color:var(--danger)}
+
+.board{display:flex; flex-direction:column; justify-content:center; width:min(100%,420px); min-height:326px}
+
+.panel{
+  width:100%; padding:26px 22px; border-radius:var(--radius-lg);
+  border:1px dashed var(--border); background:var(--surface-2);
+  text-align:center;
+}
+.panel-title{font-size:17px; font-weight:600; line-height:1.4}
+.panel-text{margin-top:6px; font-size:14px; line-height:1.6; color:var(--muted)}
+.panel--loading{border-style:solid; border-color:var(--border)}
+.panel--error{border-style:solid; border-color:var(--danger-line); background:var(--danger-soft)}
+.panel--error .panel-text{color:var(--text)}
+.panel-action{margin-top:16px}
+.skeleton{display:flex; flex-direction:column; gap:9px; margin-top:16px}
+.sk{display:block; height:12px; border-radius:999px; background:var(--border); opacity:.9; animation:sk-pulse 1.5s ease-in-out infinite}
+.sk--lg{height:30px; width:54%; margin:0 auto}
+.sk--sm{width:64%; margin:0 auto}
+@keyframes sk-pulse{0%,100%{opacity:.85}50%{opacity:.4}}
+
+/* ---------- 天气卡（沿用原设计，仅按天气分组换配色变量） ---------- */
+.weather{
+  --ink:#0F172A; --sub:#52607A; --panel:rgba(255,255,255,.62); --panel-border:rgba(255,255,255,.82); --hair:rgba(15,23,42,.1);
+  --card-1:#D4E8FF; --card-2:#ECF5FF; --card-3:#DFECFF;
+  --sun-core:#FFF7DC; --sun-mid:#FCE08E; --sun-edge:#EDB64A; --sun-glow:rgba(244,196,87,.42);
+  --halo-color:rgba(244,196,87,.62); --halo-soft:rgba(244,196,87,.2);
+  --breath:radial-gradient(circle at 50% 50%, rgba(248,212,112,.55) 0%, rgba(248,212,112,.18) 42%, rgba(248,212,112,0) 70%);
+  position:relative; isolation:isolate; width:min(100%,420px); padding:22px 24px; border-radius:32px; overflow:hidden;
+  color:var(--ink); border:1px solid var(--brand-line);
+  background:linear-gradient(165deg, var(--card-1) 0%, var(--card-2) 46%, var(--card-3) 100%);
+  box-shadow:0 34px 64px -38px rgba(37,99,235,.5), 0 2px 4px rgba(15,23,42,.04);
+}
+/* 分组配色（同一套气质，只调冷暖深浅） */
+.weather.wx-rain{--card-1:#C7DBF3; --card-2:#E4EFFB; --card-3:#CDDCEE}
+.weather.wx-thunder{--card-1:#B7CCE9; --card-2:#DCE9F8; --card-3:#BCCDE5}
+.weather.wx-snow{--card-1:#DCE9F8; --card-2:#F3F8FD; --card-3:#E2ECF9}
+.weather.wx-fog{--card-1:#DEE7F1; --card-2:#EEF3F8; --card-3:#E0E8F2}
+.weather.wx-cloudy{--card-1:#D2E4FA; --card-2:#EDF5FF; --card-3:#DDEAFA}
+/* 底光随分组换色，让每类天气都保留“会呼吸”的质感 */
+.weather.wx-rain{--breath:radial-gradient(circle at 50% 50%, rgba(148,188,238,.42) 0%, rgba(148,188,238,.15) 42%, rgba(148,188,238,0) 70%)}
+.weather.wx-thunder{--breath:radial-gradient(circle at 50% 50%, rgba(122,156,214,.4) 0%, rgba(122,156,214,.14) 42%, rgba(122,156,214,0) 70%)}
+.weather.wx-snow{--breath:radial-gradient(circle at 50% 50%, rgba(255,255,255,.78) 0%, rgba(226,238,252,.26) 42%, rgba(226,238,252,0) 70%)}
+.weather.wx-fog{--breath:radial-gradient(circle at 50% 50%, rgba(255,255,255,.62) 0%, rgba(216,228,242,.22) 42%, rgba(216,228,242,0) 70%)}
+.weather.is-night{--card-1:#C3D4EF; --card-2:#DCE7F7; --card-3:#CBD9EF;
+  --halo-color:rgba(163,196,255,.66); --halo-soft:rgba(163,196,255,.24);
+  --breath:radial-gradient(circle at 50% 50%, rgba(190,214,255,.52) 0%, rgba(190,214,255,.18) 42%, rgba(190,214,255,0) 70%)}
+[data-theme="dark"] .weather{
+  --ink:#F5F7FA; --sub:#A6B0BE; --panel:rgba(255,255,255,.07); --panel-border:rgba(255,255,255,.09); --hair:rgba(255,255,255,.1);
+  --card-1:#1A2333; --card-2:#1E222A; --card-3:#1C2740;
+  --sun-core:#F4F8FF; --sun-mid:#C9DAF5; --sun-edge:#8FA9D6; --sun-glow:rgba(143,169,214,.35);
+  --halo-color:rgba(143,169,214,.5); --halo-soft:rgba(143,169,214,.18);
+  --breath:radial-gradient(circle at 50% 50%, rgba(123,176,255,.32) 0%, rgba(123,176,255,.1) 42%, rgba(123,176,255,0) 70%);
+  border-color:#2E3A4C;
+  box-shadow:0 34px 64px -34px rgba(0,0,0,.7);
+}
+[data-theme="dark"] .weather.wx-rain{--card-1:#16202D; --card-2:#1A2029; --card-3:#182231}
+[data-theme="dark"] .weather.wx-thunder{--card-1:#141B26; --card-2:#181D25; --card-3:#151E2B}
+[data-theme="dark"] .weather.wx-snow{--card-1:#1B2432; --card-2:#20262F; --card-3:#1D2735}
+[data-theme="dark"] .weather.wx-fog{--card-1:#22282F; --card-2:#262B32; --card-3:#232A33}
+[data-theme="dark"] .weather.is-night{--card-1:#141B27; --card-2:#171C25; --card-3:#1A2333;
+  --breath:radial-gradient(circle at 50% 50%, rgba(123,176,255,.34) 0%, rgba(123,176,255,.12) 42%, rgba(123,176,255,0) 70%)}
+
+.top{display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:13px; line-height:1.4}
+.city{font-weight:500; letter-spacing:.02em; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.area{color:var(--sub); font-weight:400; margin-left:4px}
+.time{font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums; flex:none}
+
+.sky{position:relative; height:98px; margin:0 -24px; overflow:hidden; pointer-events:none}
+.fx{position:absolute; inset:0; display:none}
+.weather.wx-clear .fx-clear,
+.weather.wx-cloudy .fx-cloudy,
+.weather.wx-rain .fx-rain,
+.weather.wx-snow .fx-snow,
+.weather.wx-fog .fx-fog,
+.weather.wx-thunder .fx-thunder{display:block}
+
+.breath{position:absolute; right:8px; top:-34px; width:230px; height:230px; border-radius:50%;
+  background:var(--breath); animation:breathe 6s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(.96); opacity:.62}50%{transform:scale(1.1); opacity:.95}}
+
+/* 日晕/月晕：套在太阳/月亮外的一圈细环，缓转（颜色不对称才有转动感；尺寸完全落在 .sky 内，不被裁切） */
+.halo{position:absolute; right:28px; top:4px; width:92px; height:92px; border-radius:50%;
+  border:1.5px solid transparent; border-top-color:var(--halo-color); border-left-color:var(--halo-soft);
+  border-bottom-color:var(--halo-soft); animation:halo-spin 32s linear infinite; opacity:.9}
+@keyframes halo-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+.sun{position:absolute; right:38px; top:14px; width:72px; height:72px; border-radius:50%;
+  background:radial-gradient(circle at 37% 33%, var(--sun-core) 0%, var(--sun-mid) 44%, var(--sun-edge) 100%);
+  box-shadow:0 0 30px var(--sun-glow)}
+.moon{position:absolute; right:36px; top:12px; width:78px; height:78px; border-radius:50%;
+  background:radial-gradient(circle at 50% 50%, #FFFDF4 0 30%, rgba(224,234,249,.92) 42%, rgba(186,208,240,.34) 60%, rgba(186,208,240,0) 78%);
+  box-shadow:0 0 26px rgba(180,205,255,.45)}
+[data-theme="dark"] .moon{
+  background:radial-gradient(circle at 50% 50%, #F2F7FF 0 30%, rgba(203,220,247,.85) 42%, rgba(143,169,214,.3) 60%, rgba(143,169,214,0) 78%);
+  box-shadow:0 0 24px rgba(143,169,214,.4)}
+.weather:not(.is-night) .moon,
+.weather:not(.is-night) .stars{display:none}
+.weather.is-night .sun{display:none}
+
+/* 星点：径向渐变平铺 + 呼吸式闪烁（opacity） */
+.stars{position:absolute; inset:-12px; background-repeat:repeat; pointer-events:none}
+.stars--a{
+  background-image:
+    radial-gradient(circle at 14px 18px, var(--star) 1.1px, rgba(0,0,0,0) 1.9px),
+    radial-gradient(circle at 62px 44px, var(--star) 1.6px, rgba(0,0,0,0) 2.4px),
+    radial-gradient(circle at 88px 12px, var(--star) .9px, rgba(0,0,0,0) 1.6px);
+  background-size:104px 104px; opacity:.85; animation:twinkle 5.2s ease-in-out infinite;
+}
+.stars--b{
+  background-image:
+    radial-gradient(circle at 30px 66px, var(--star) 1.9px, rgba(0,0,0,0) 2.8px),
+    radial-gradient(circle at 90px 96px, var(--star) 1.3px, rgba(0,0,0,0) 2.1px);
+  background-size:150px 150px; opacity:.6; animation:twinkle 7.4s ease-in-out infinite reverse;
+}
+@keyframes twinkle{0%,100%{opacity:.32}50%{opacity:.95}}
+
+/* 云：分层漂移 */
+.cloud{position:absolute; fill:#fff; opacity:.94}
+[data-theme="dark"] .cloud{fill:#E7EEFB; opacity:.26}
+.cloud--a{left:-22px; top:34px; width:156px; height:auto; animation:drift-a 26s ease-in-out infinite}
+.cloud--b{right:86px; top:56px; width:96px; height:auto; opacity:.78; animation:drift-b 34s ease-in-out infinite}
+.cloud--c{right:-26px; top:12px; width:120px; height:auto; opacity:.52; animation:drift-a 21s ease-in-out infinite reverse}
+[data-theme="dark"] .cloud--b{opacity:.18}
+[data-theme="dark"] .cloud--c{opacity:.12}
+@keyframes drift-a{0%,100%{transform:translateX(0)}50%{transform:translateX(14px)}}
+@keyframes drift-b{0%,100%{transform:translateX(0)}50%{transform:translateX(-16px)}}
+
+/* 雨：竖直雨丝平铺，位移 = 平铺周期 → 无缝下落 */
+.rain{position:absolute; left:-6%; right:-6%; top:-124px; bottom:0; background-image:var(--rain-img); background-repeat:repeat;
+  background-size:64px 80px; opacity:.6}
+.rain--a{animation:rain-fall .9s linear infinite}
+.rain--b{background-size:96px 120px; opacity:.34; animation:rain-fall-slow 1.6s linear infinite}
+@keyframes rain-fall{from{transform:translateY(0)}to{transform:translateY(80px)}}
+@keyframes rain-fall-slow{from{transform:translateY(0)}to{transform:translateY(120px)}}
+
+/* 雪：两层飘落 + 整体横向摇摆 */
+.snow-drift{position:absolute; inset:0; animation:snow-sway 9s ease-in-out infinite}
+.snow{position:absolute; left:-5%; right:-5%; top:-154px; bottom:0; background-image:var(--snow-img); background-repeat:repeat;
+  background-size:80px 80px; opacity:.85}
+.snow--a{animation:snow-fall 7s linear infinite}
+.snow--b{background-size:130px 130px; opacity:.48; animation:snow-fall-slow 11s linear infinite}
+@keyframes snow-fall{from{transform:translateY(0)}to{transform:translateY(80px)}}
+@keyframes snow-fall-slow{from{transform:translateY(0)}to{transform:translateY(130px)}}
+@keyframes snow-sway{0%,100%{transform:translateX(-6px)}50%{transform:translateX(6px)}}
+
+/* 雾：横向漂移的柔和带 */
+.fog{position:absolute; left:-30%; width:160%; height:46px; border-radius:50%; background:var(--fog-grad); filter:blur(7px); opacity:.75}
+.fog--a{top:38px; animation:fog-drift 26s ease-in-out infinite}
+.fog--b{top:64px; height:34px; opacity:.55; animation:fog-drift 34s ease-in-out infinite reverse}
+@keyframes fog-drift{0%,100%{transform:translateX(-7%)}50%{transform:translateX(7%)}}
+
+/* 雷雨：闪光 + 雨丝 */
+.flash{position:absolute; inset:0; background:radial-gradient(circle at 64% 16%, var(--flash) 0%, rgba(255,255,255,0) 62%); opacity:0;
+  animation:flash 6.5s linear infinite}
+@keyframes flash{0%,84%{opacity:0}86%{opacity:.88}88%{opacity:.12}90%{opacity:.7}92%{opacity:.08}94%,100%{opacity:0}}
+
+.main{position:relative; display:flex; align-items:flex-start; justify-content:space-between; gap:12px}
+.temp{font-size:82px; line-height:.92; font-weight:600; letter-spacing:-.055em; margin-left:-3px; font-variant-numeric:tabular-nums}
+.deg{font-size:.46em; font-weight:500; letter-spacing:0; vertical-align:.56em; margin-left:3px}
+.cond{padding-top:6px; text-align:right}
+.cond-main{font-size:17px; font-weight:600; line-height:1.35}
+.cond-sub{font-size:12.5px; color:var(--sub); line-height:1.5; margin-top:3px}
+.metrics{display:flex; align-items:center; margin-top:20px; padding:11px 4px; border-radius:18px; background:var(--panel); border:1px solid var(--panel-border)}
+.metric{flex:1; display:flex; flex-direction:column; gap:1px; padding:0 12px; min-width:0}
+.k{font-size:11.5px; letter-spacing:.08em; color:var(--sub); line-height:1.4}
+.v{font-size:18px; font-weight:600; line-height:1.35; font-variant-numeric:tabular-nums; white-space:nowrap}
+.v i{font-style:normal; font-size:11.5px; font-weight:500; color:var(--sub); letter-spacing:0}
+.divider{width:1px; height:28px; background:var(--hair); flex:none}
+.meta{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0 -8px; font-size:11.5px; color:var(--sub)}
+.meta .dot{opacity:.5}
+.source{display:inline-flex; align-items:center; min-height:44px; padding:0 4px; margin:0 -4px;
+  color:inherit; text-decoration:underline; text-underline-offset:2px; text-decoration-thickness:1px}
+.source:hover{color:var(--ink)}
+
+/* ---------- 同意面板 ---------- */
+.consent{
+  width:min(92vw,420px); margin:auto; border:1px solid var(--border); border-radius:var(--radius-lg);
+  padding:22px 22px 20px; background:var(--surface); color:var(--text);
+  box-shadow:0 32px 80px -34px rgba(15,23,42,.55);
+}
+.consent::backdrop{background:rgba(15,23,42,.44)}
+.consent-title{font-size:18px; line-height:1.35}
+.consent-desc{margin-top:8px; font-size:14px; line-height:1.65; color:var(--muted)}
+.consent-list{margin:12px 0 0; padding-left:18px; font-size:13.5px; line-height:1.75; color:var(--muted)}
+.consent-actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:18px}
+.consent-actions .btn{flex:1 1 140px}
+
+/* ---------- 动效开关：reduced-motion / 页面隐藏 ---------- */
+@media (prefers-reduced-motion: reduce){
+  .weather *,
+  .weather *::before,
+  .weather *::after,
+  .sk,
+  .btn{animation:none !important; transition:none !important}
+}
+html.is-page-hidden .weather .sky,
+html.is-page-hidden .weather .sky *{animation-play-state:paused !important}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:640px){
+  .wrap{padding:16px 12px 44px}
+  .stage{padding:22px 12px}
+  .weather{padding:18px; border-radius:28px}
+  .sky{height:86px; margin:0 -18px}
+  .sun{right:26px; top:10px; width:62px; height:62px}
+  .moon{right:24px; top:8px; width:70px; height:70px}
+  .halo{right:17px; top:1px; width:80px; height:80px}
+  .cloud--a{left:-26px; top:30px; width:140px}
+  .cloud--b{right:56px; top:48px; width:86px}
+  .cloud--c{right:-30px; top:8px; width:104px}
+  .temp{font-size:72px}
+}
+@media (max-width:520px){
+  .picker{flex:1 1 100%}
+  .btn--ghost{flex:1 1 100%}
+  .board{min-height:300px}
+}

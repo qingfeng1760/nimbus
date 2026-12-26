@@ -1,0 +1,22 @@
+/**
+ * 运维定时任务：清理过期会话与 90 天前的审计日志。
+ * 用法：pnpm cleanup（systemd timer 每日 03:00 执行，见 deploy/nimbus-cleanup.*）
+ */
+import { config } from 'dotenv'
+config({ path: '.env.local' })
+config()
+import { sql } from 'drizzle-orm'
+import { closeDb, getDb } from '../src/lib/db'
+
+async function main() {
+  const db = await getDb()
+  const sessions = await db.execute(sql`delete from sessions where expires_at < now()`)
+  const audits = await db.execute(sql`delete from audit_logs where created_at < now() - interval '90 days'`)
+  console.log(`✓ 清理完成：会话 ${sessions.count ?? 0} 行，审计 ${audits.count ?? 0} 行`)
+  await closeDb()
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

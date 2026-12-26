@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" width="1200" height="750">
+      <defs>
+        <linearGradient id="gw-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#6FA6FF"/><stop offset=".55" stop-color="#B7D5FF"/><stop offset="1" stop-color="#F0F7FF"/>
+        </linearGradient>
+      </defs>
+      <rect width="1200" height="750" fill="url(#gw-sky)"/>
+      <circle cx="880" cy="190" r="196" fill="#FFE9A8" opacity=".32"/>
+      <circle cx="880" cy="190" r="142" fill="#FFE9A8"/>
+      <g fill="#FFFFFF">
+        <circle cx="320" cy="270" r="66"/><circle cx="404" cy="240" r="88"/><circle cx="490" cy="278" r="62"/>
+        <rect x="320" y="278" width="170" height="62" rx="31"/>
+      </g>
+      <g fill="#FFFFFF" opacity=".82">
+        <circle cx="830" cy="350" r="42"/><circle cx="892" cy="328" r="54"/><circle cx="954" cy="356" r="40"/>
+        <rect x="830" y="350" width="124" height="44" rx="22"/>
+      </g>
+      <rect x="90" y="428" width="440" height="244" rx="46" fill="#FFFFFF"/>
+      <text x="130" y="562" font-family="Inter, system-ui, sans-serif" font-size="118" font-weight="600" fill="#0F172A">24°</text>
+      <rect x="132" y="598" width="168" height="18" rx="9" fill="#9FB4D4"/>
+      <circle cx="462" cy="604" r="16" fill="#2563EB"/>
+    </svg>

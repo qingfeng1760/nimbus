@@ -1,0 +1,1392 @@
+/*!
+ * Aurora UI v2.0.0 — 零依赖组件样式
+ * 更新日期：2026-12-25
+ * 用法：<link rel="stylesheet" href="aurora-ui.css">
+ * 暗色：<html data-aurora-theme="dark"> 或 <html data-theme="dark">（也支持给任意容器加属性做局部暗色）
+ * 约定：所有类名以 au- 开头；所有可调外观集中在 §1 的 CSS 变量里。
+ * 说明：样式表不发起任何网络请求（图标只用了 CSS 绘制与内联 data: URI SVG）。
+ */
+
+/* ==========================================================================
+ * 1. Token
+ * ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  --au-font: Inter, system-ui, -apple-system, "Segoe UI", Roboto,
+    "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+
+  --au-bg: #F6FAFF;
+  --au-surface: #FFFFFF;
+  --au-surface-2: #F0F5FC;
+  --au-surface-3: #E8EFF9;
+
+  --au-text: #0F172A;
+  --au-muted: #5C6B80;
+
+  --au-border: #E2E8F0;
+  --au-border-strong: #CBD5E1;
+  --au-field-border: #8693A6;
+
+  --au-brand: #2563EB;
+  --au-brand-hover: #1D4ED8;
+  --au-brand-text: #1D4ED8;
+  --au-brand-soft: #EFF6FF;
+  --au-on-brand: #FFFFFF;
+
+  --au-danger: #B42318;
+  --au-danger-hover: #8F1D14;
+  --au-on-danger: #FFFFFF;
+  --au-danger-text: #B42318;
+  --au-danger-soft: #FEF3F2;
+  --au-danger-border: #F3B7B2;
+
+  --au-success-text: #05603A;
+  --au-success-soft: #ECFDF3;
+  --au-warn-text: #8A4B00;
+  --au-warn-soft: #FFF8EB;
+  --au-muted-soft: #F1F5F9;
+  --au-muted-text: #475569;
+
+  --au-focus: #0B3B9E;
+
+  --au-radius-sm: 10px;
+  --au-radius-md: 16px;
+  --au-radius-lg: 22px;
+  --au-radius-full: 999px;
+
+  --au-shadow-card: 0 1px 2px rgba(15, 23, 42, .04), 0 22px 48px -28px rgba(15, 23, 42, .22);
+  --au-shadow-pop: 0 18px 40px -22px rgba(15, 23, 42, .45);
+
+  --au-ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+[data-aurora-theme="dark"],
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --au-bg: #171A1F;
+  --au-surface: #1E222A;
+  --au-surface-2: #262B34;
+  --au-surface-3: #2E343E;
+
+  --au-text: #F5F7FA;
+  --au-muted: #A6B0BE;
+
+  --au-border: #2E343E;
+  --au-border-strong: #3D444F;
+  --au-field-border: #667184;
+
+  --au-brand: #2563EB;
+  --au-brand-hover: #3B82F6;
+  --au-brand-text: #7CB0FF;
+  --au-brand-soft: #1B2638;
+  --au-on-brand: #FFFFFF;
+
+  --au-danger: #F87171;
+  --au-danger-hover: #FCA5A5;
+  --au-on-danger: #2A0F0D;
+  --au-danger-text: #FDA29B;
+  --au-danger-soft: #2C1512;
+  --au-danger-border: #5B2A25;
+
+  --au-success-text: #7CE3B1;
+  --au-success-soft: #10281C;
+  --au-warn-text: #F5C26B;
+  --au-warn-soft: #2A2113;
+  --au-muted-soft: #262B34;
+  --au-muted-text: #C3CBD8;
+
+  --au-focus: #9CC2FF;
+
+  --au-shadow-card: 0 4px 18px -10px rgba(0, 0, 0, .5);
+  --au-shadow-pop: 0 18px 44px -20px rgba(0, 0, 0, .7);
+}
+
+/* ==========================================================================
+ * 2. 基础工具
+ * ========================================================================== */
+
+/* 组件自己保证 border-box，宿主项目没做全局 reset 也不会撑破容器 */
+.au-btn,
+.au-input,
+.au-textarea,
+.au-select,
+.au-select > select,
+.au-card,
+.au-badge,
+.au-tag,
+.au-tabs,
+.au-tablist,
+.au-tab,
+.au-modal,
+.au-modal__close,
+.au-toasts,
+.au-toast,
+.au-toast__close,
+.au-tip,
+.au-progress,
+.au-skeleton,
+.au-avatar,
+.au-check,
+.au-check__input,
+.au-switch,
+.au-switch__track,
+.au-seg,
+.au-seg__item,
+.au-menu,
+.au-menu__list,
+.au-menu__item {
+  box-sizing: border-box;
+}
+
+.au-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.au-kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--au-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--au-surface-2);
+  color: var(--au-muted-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* 焦点环：只在键盘导航时出现，且画在组件外侧的背景上，保证对比度 */
+.au-btn:focus-visible,
+.au-input:focus-visible,
+.au-textarea:focus-visible,
+.au-select > select:focus-visible,
+.au-tab:focus-visible,
+.au-seg__item:focus-visible,
+.au-copy:focus-visible,
+.au-tag__remove:focus-visible,
+.au-toast__close:focus-visible,
+.au-modal__close:focus-visible,
+.au-menu__trigger:focus-visible,
+.au-menu__item:focus-visible {
+  outline: 2px solid var(--au-focus);
+  outline-offset: 2px;
+}
+
+.au-check__input:focus-visible {
+  outline: 2px solid var(--au-focus);
+  outline-offset: 2px;
+}
+
+.au-switch__input:focus-visible + .au-switch__track {
+  outline: 2px solid var(--au-focus);
+  outline-offset: 3px;
+}
+
+/* ==========================================================================
+ * 3. Button
+ * ========================================================================== */
+
+.au-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: var(--au-radius-md);
+  background: transparent;
+  color: var(--au-text);
+  font-family: var(--au-font);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .18s var(--au-ease), border-color .18s var(--au-ease),
+    color .18s var(--au-ease), box-shadow .18s var(--au-ease), transform .18s var(--au-ease);
+}
+
+.au-btn:active {
+  transform: translateY(1px);
+}
+
+.au-btn--primary {
+  background: var(--au-brand);
+  color: var(--au-on-brand);
+  box-shadow: 0 12px 24px -15px rgba(37, 99, 235, .8);
+}
+
+.au-btn--primary:hover {
+  background: var(--au-brand-hover);
+}
+
+.au-btn--secondary {
+  background: var(--au-surface);
+  border-color: var(--au-border-strong);
+  color: var(--au-text);
+}
+
+.au-btn--secondary:hover {
+  background: var(--au-surface-2);
+  border-color: var(--au-field-border);
+}
+
+.au-btn--ghost {
+  background: var(--au-brand-soft);
+  color: var(--au-brand-text);
+}
+
+.au-btn--ghost:hover {
+  background: var(--au-surface-2);
+  color: var(--au-text);
+}
+
+.au-btn--danger {
+  background: var(--au-danger);
+  color: var(--au-on-danger);
+  box-shadow: 0 12px 24px -16px rgba(180, 35, 24, .7);
+}
+
+.au-btn--danger:hover {
+  background: var(--au-danger-hover);
+}
+
+/* 尺寸：全部保持 >=44px 的触控目标，靠字阶与内边距区分视觉体量 */
+.au-btn--sm {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--au-radius-sm);
+  font-size: 13.5px;
+}
+
+.au-btn--lg {
+  min-height: 52px;
+  padding: 0 24px;
+  font-size: 16px;
+}
+
+.au-btn--block {
+  display: flex;
+  width: 100%;
+}
+
+.au-btn:disabled,
+.au-btn[aria-disabled="true"] {
+  background: var(--au-surface-2);
+  border-color: var(--au-border);
+  color: var(--au-muted);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* loading：aria-busy 由 JS 设置，视觉上是转圈 + 光标变化，
+   真正的"点不动"由 JS 捕获阶段拦截点击（见 aurora-ui.js）保证 */
+.au-btn[aria-busy="true"] {
+  cursor: progress;
+}
+
+.au-btn[aria-busy="true"]::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: au-spin .7s linear infinite;
+}
+
+@keyframes au-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ==========================================================================
+ * 4. Field（label + input / textarea / select）
+ * ========================================================================== */
+
+.au-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.au-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--au-text);
+}
+
+.au-label__req {
+  color: var(--au-danger-text);
+  font-weight: 700;
+}
+
+.au-input,
+.au-textarea,
+.au-select > select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--au-field-border);
+  border-radius: var(--au-radius-md);
+  background: var(--au-surface);
+  color: var(--au-text);
+  font-family: var(--au-font);
+  font-size: 14.5px;
+  line-height: 1.5;
+  transition: border-color .18s var(--au-ease), box-shadow .18s var(--au-ease);
+}
+
+.au-input::placeholder,
+.au-textarea::placeholder {
+  color: var(--au-muted);
+}
+
+.au-input:hover,
+.au-textarea:hover,
+.au-select > select:hover {
+  border-color: var(--au-brand);
+}
+
+.au-input:focus,
+.au-textarea:focus,
+.au-select > select:focus {
+  border-color: var(--au-brand);
+  box-shadow: 0 0 0 3px var(--au-brand-soft);
+  outline: none;
+}
+
+.au-input:focus-visible,
+.au-textarea:focus-visible,
+.au-select > select:focus-visible {
+  outline: none;
+  border-color: var(--au-brand);
+}
+
+.au-textarea {
+  min-height: 92px;
+  padding: 11px 14px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.au-select {
+  position: relative;
+  display: block;
+}
+
+.au-select > select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  cursor: pointer;
+}
+
+.au-select::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--au-muted);
+  border-bottom: 2px solid var(--au-muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.au-input[aria-invalid="true"],
+.au-textarea[aria-invalid="true"],
+.au-select > select[aria-invalid="true"] {
+  border-color: var(--au-danger);
+}
+
+.au-input[aria-invalid="true"]:focus,
+.au-textarea[aria-invalid="true"]:focus,
+.au-select > select[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px var(--au-danger-soft);
+}
+
+.au-input:disabled,
+.au-textarea:disabled,
+.au-select > select:disabled {
+  background: var(--au-surface-2);
+  color: var(--au-muted);
+  cursor: not-allowed;
+}
+
+.au-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--au-muted);
+}
+
+.au-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--au-danger-text);
+  font-weight: 600;
+}
+
+.au-error[hidden] {
+  display: none;
+}
+
+.au-error__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--au-danger);
+  color: var(--au-on-danger);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.au-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.au-legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--au-text);
+}
+
+/* ==========================================================================
+ * 5. Checkbox / Radio / Switch
+ * ========================================================================== */
+
+.au-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--au-text);
+}
+
+.au-check__input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--au-field-border);
+  border-radius: 7px;
+  background: var(--au-surface);
+  cursor: pointer;
+  transition: background-color .18s var(--au-ease), border-color .18s var(--au-ease);
+}
+
+.au-check__input:hover {
+  border-color: var(--au-brand);
+}
+
+.au-check__input:checked {
+  border-color: var(--au-brand);
+  background-color: var(--au-brand);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.4l2.9 2.9 5.9-6.6' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 13px 13px;
+}
+
+.au-check__input:indeterminate {
+  border-color: var(--au-brand);
+  background-color: var(--au-brand);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 12px;
+}
+
+.au-check__input:disabled {
+  border-color: var(--au-border);
+  background-color: var(--au-surface-2);
+  cursor: not-allowed;
+}
+
+.au-check__label {
+  min-width: 0;
+}
+
+/* Radio：圆环 + 白点，选中/未选中都不只靠颜色（形态也不同） */
+.au-radio__input {
+  border-radius: 50%;
+}
+
+.au-radio__input:checked {
+  border-color: var(--au-brand);
+  background-color: var(--au-brand);
+  background-image: radial-gradient(circle, var(--au-on-brand) 0 4px, transparent 4.5px);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 20px 20px;
+}
+
+/* Switch：原生 checkbox + 自定义外观，Space 天然可切 */
+.au-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--au-text);
+}
+
+.au-switch__input {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  z-index: 1;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  transform: translateY(-50%);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.au-switch__track {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 52px;
+  height: 32px;
+  border-radius: var(--au-radius-full);
+  background: var(--au-field-border);
+  transition: background-color .2s var(--au-ease);
+}
+
+.au-switch__track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .3);
+  transition: transform .2s var(--au-ease);
+}
+
+.au-switch__input:checked + .au-switch__track {
+  background: var(--au-brand);
+}
+
+.au-switch__input:checked + .au-switch__track::after {
+  transform: translateX(20px);
+}
+
+.au-switch__input:disabled + .au-switch__track {
+  opacity: .55;
+}
+
+.au-switch__input:disabled {
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+ * 6. Segmented control（role=radiogroup + role=radio）
+ * ========================================================================== */
+
+.au-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--au-border);
+  border-radius: var(--au-radius-md);
+  background: var(--au-surface-2);
+  max-width: 100%;
+}
+
+.au-seg__item {
+  appearance: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--au-muted-text);
+  font-family: var(--au-font);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .18s var(--au-ease), color .18s var(--au-ease),
+    box-shadow .18s var(--au-ease);
+}
+
+.au-seg__item:hover {
+  color: var(--au-text);
+}
+
+.au-seg__item[aria-checked="true"] {
+  background: var(--au-surface);
+  color: var(--au-brand-text);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .08), 0 6px 14px -12px rgba(15, 23, 42, .4);
+}
+
+/* ==========================================================================
+ * 7. Card / Badge / Tag
+ * ========================================================================== */
+
+.au-card {
+  display: block;
+  padding: 18px;
+  border: 1px solid var(--au-border);
+  border-radius: var(--au-radius-lg);
+  background: var(--au-surface);
+  color: var(--au-text);
+  box-shadow: var(--au-shadow-card);
+}
+
+.au-card--accent {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--au-brand) 11%, var(--au-surface)), var(--au-surface) 62%);
+}
+
+.au-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.au-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.au-card__body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--au-muted);
+}
+
+.au-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--au-border);
+}
+
+.au-card__kicker {
+  margin: 0;
+  font-size: 10.5px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--au-muted);
+}
+
+.au-card__metric {
+  margin: 5px 0 0;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.au-card__metric small {
+  margin-left: 3px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--au-muted);
+}
+
+.au-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding: 1px 9px;
+  border-radius: var(--au-radius-full);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.au-badge--dot::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.au-badge--brand {
+  background: var(--au-brand-soft);
+  color: var(--au-brand-text);
+}
+
+.au-badge--success {
+  background: var(--au-success-soft);
+  color: var(--au-success-text);
+}
+
+.au-badge--warn {
+  background: var(--au-warn-soft);
+  color: var(--au-warn-text);
+}
+
+.au-badge--danger {
+  background: var(--au-danger-soft);
+  color: var(--au-danger-text);
+}
+
+.au-badge--neutral {
+  background: var(--au-muted-soft);
+  color: var(--au-muted-text);
+}
+
+.au-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: var(--au-radius-sm);
+  background: var(--au-surface-2);
+  color: var(--au-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.au-tag--brand {
+  background: var(--au-brand-soft);
+  color: var(--au-brand-text);
+}
+
+.au-tag--line {
+  background: transparent;
+  border: 1px solid var(--au-border-strong);
+}
+
+.au-tag__remove {
+  appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: currentColor;
+  font-family: var(--au-font);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: .7;
+}
+
+/* 视觉 20px，热区补到 44px（只影响命中范围，不改变排版） */
+.au-tag__remove::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+}
+
+.au-tag__remove:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+/* ==========================================================================
+ * 8. Tabs
+ * ========================================================================== */
+
+.au-tabs {
+  min-width: 0;
+}
+
+.au-tablist {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--au-border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.au-tab {
+  appearance: none;
+  flex: none;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  color: var(--au-muted);
+  font-family: var(--au-font);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: color .18s var(--au-ease), background-color .18s var(--au-ease),
+    border-color .18s var(--au-ease);
+}
+
+.au-tab:hover {
+  background: var(--au-surface-2);
+  color: var(--au-text);
+}
+
+.au-tab[aria-selected="true"] {
+  color: var(--au-brand-text);
+  border-bottom-color: var(--au-brand);
+  background: var(--au-brand-soft);
+}
+
+.au-tabpanel {
+  padding: 16px 2px 2px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--au-text);
+}
+
+.au-tabpanel[hidden] {
+  display: none;
+}
+
+.au-tabpanel > :first-child {
+  margin-top: 0;
+}
+
+.au-tabpanel > :last-child {
+  margin-bottom: 0;
+}
+
+/* ==========================================================================
+ * 9. Modal（原生 dialog + showModal）
+ * ========================================================================== */
+
+.au-modal {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--au-border);
+  border-radius: var(--au-radius-lg);
+  background: var(--au-surface);
+  color: var(--au-text);
+  box-shadow: 0 40px 90px -40px rgba(15, 23, 42, .55);
+  overflow: auto;
+}
+
+.au-modal::backdrop {
+  background: rgba(15, 23, 42, .48);
+}
+
+.au-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 0;
+}
+
+.au-modal__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -.01em;
+}
+
+.au-modal__body {
+  padding: 10px 18px 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--au-muted);
+}
+
+.au-modal__body p {
+  margin: 0 0 10px;
+}
+
+.au-modal__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 18px 18px;
+}
+
+.au-modal__close {
+  appearance: none;
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--au-surface-2);
+  color: var(--au-text);
+  font-family: var(--au-font);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.au-modal__close::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+
+.au-modal__close:hover {
+  background: var(--au-surface-3);
+}
+
+/* ==========================================================================
+ * 10. Toast
+ * ========================================================================== */
+
+.au-toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.au-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--au-border);
+  border-left: 3px solid var(--au-brand);
+  border-radius: 16px;
+  background: var(--au-surface);
+  color: var(--au-text);
+  box-shadow: var(--au-shadow-pop);
+  pointer-events: auto;
+  animation: au-toast-in .26s var(--au-ease);
+}
+
+.au-toast--success {
+  border-left-color: var(--au-success-text);
+}
+
+.au-toast--error {
+  border-left-color: var(--au-danger);
+}
+
+.au-toast--warning {
+  border-left-color: var(--au-warn-text);
+}
+
+.au-toast__icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--au-brand-soft);
+  color: var(--au-brand-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.au-toast--success .au-toast__icon {
+  background: var(--au-success-soft);
+  color: var(--au-success-text);
+}
+
+.au-toast--error .au-toast__icon {
+  background: var(--au-danger-soft);
+  color: var(--au-danger-text);
+}
+
+.au-toast--warning .au-toast__icon {
+  background: var(--au-warn-soft);
+  color: var(--au-warn-text);
+}
+
+.au-toast__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.au-toast__title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.au-toast__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--au-muted);
+  overflow-wrap: anywhere;
+}
+
+.au-toast__close {
+  appearance: none;
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -2px -2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--au-muted);
+  font-family: var(--au-font);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.au-toast__close::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+
+.au-toast__close:hover {
+  background: var(--au-surface-2);
+  color: var(--au-text);
+}
+
+@keyframes au-toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.au-toast.is-leaving {
+  animation: au-toast-out .18s ease-in forwards;
+}
+
+@keyframes au-toast-out {
+  to { opacity: 0; transform: translateY(6px) scale(.98); }
+}
+
+/* ==========================================================================
+ * 11. Tooltip
+ * ========================================================================== */
+
+.au-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #0F172A;
+  color: #F5F7FA;
+  font-family: var(--au-font);
+  font-size: 12.5px;
+  line-height: 1.45;
+  box-shadow: var(--au-shadow-pop);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity .15s var(--au-ease), transform .15s var(--au-ease);
+}
+
+.au-tip[data-show="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.au-tip[hidden] {
+  display: none;
+}
+
+[data-aurora-theme="dark"] .au-tip,
+[data-theme="dark"] .au-tip {
+  background: #F5F7FA;
+  color: #0F172A;
+}
+
+/* ==========================================================================
+ * 12. Progress / Skeleton / Avatar
+ * ========================================================================== */
+
+.au-progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: var(--au-radius-full);
+  background: var(--au-surface-2);
+  overflow: hidden;
+}
+
+.au-progress__bar {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--au-brand);
+  transition: width .3s var(--au-ease);
+}
+
+.au-skeleton {
+  display: block;
+  height: 12px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--au-surface-2) 0%, var(--au-surface-3) 50%, var(--au-surface-2) 100%);
+  background-size: 200% 100%;
+  animation: au-shimmer 1.5s ease-in-out infinite;
+}
+
+.au-skeleton--circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+@keyframes au-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.au-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--au-brand-soft);
+  color: var(--au-brand-text);
+  font-family: var(--au-font);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.au-avatar--lg {
+  width: 48px;
+  height: 48px;
+  font-size: 15px;
+}
+
+/* ==========================================================================
+ * 13. Menu / Dropdown
+ * ========================================================================== */
+
+.au-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.au-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.au-menu__trigger::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  opacity: .7;
+}
+
+.au-menu__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  min-width: 210px;
+  padding: 6px;
+  border: 1px solid var(--au-border);
+  border-radius: 14px;
+  background: var(--au-surface);
+  box-shadow: var(--au-shadow-pop);
+}
+
+.au-menu__list[hidden] {
+  display: none;
+}
+
+.au-menu__item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--au-text);
+  font-family: var(--au-font);
+  font-size: 13.5px;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+}
+
+.au-menu__item:hover,
+.au-menu__item:focus-visible {
+  background: var(--au-surface-2);
+}
+
+.au-menu__item[data-danger="true"] {
+  color: var(--au-danger-text);
+}
+
+.au-menu__sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--au-border);
+}
+
+/* ==========================================================================
+ * 14. 响应式与降低动效
+ * ========================================================================== */
+
+@media (max-width: 560px) {
+  .au-toasts {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .au-modal {
+    width: calc(100vw - 24px);
+    border-radius: 18px;
+  }
+
+  .au-modal__foot {
+    justify-content: stretch;
+  }
+
+  .au-modal__foot .au-btn {
+    flex: 1 1 auto;
+  }
+
+  .au-seg {
+    display: flex;
+    width: 100%;
+  }
+
+  .au-seg__item {
+    flex: 1 1 auto;
+    padding: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .au-btn,
+  .au-tab,
+  .au-seg__item,
+  .au-check__input,
+  .au-switch__track,
+  .au-switch__track::after,
+  .au-progress__bar,
+  .au-toast,
+  .au-toast.is-leaving,
+  .au-tip,
+  .au-skeleton,
+  .au-modal,
+  .au-menu__list {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .au-btn:active {
+    transform: none;
+  }
+
+  .au-btn[aria-busy="true"]::before {
+    animation: none;
+    border-top-color: currentColor;
+    opacity: .6;
+  }
+
+  .au-skeleton {
+    background: var(--au-surface-2);
+  }
+}

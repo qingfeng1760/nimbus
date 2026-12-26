@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Atlas 文档站 · Nimbus 作品</title>
+<meta name="description" content="在浏览器里写 Markdown、实时预览、导入导出整套文档站；数据留在本机。">
+<!-- canonical 使用规范地址 /projects/atlas-docs/；旧 /index.html 会 301 到这里 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nimbus">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="Atlas 文档站 · Nimbus 作品">
+<meta property="og:description" content="文档站生成器，0 配置开箱即用。">
+<meta property="og:url" content="https://nimbus.icu/projects/atlas-docs/">
+<meta property="og:image" content="https://nimbus.icu/og/project-atlas-docs.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Atlas 文档站 · Nimbus 作品">
+<meta name="twitter:description" content="文档站生成器，0 配置开箱即用。">
+<meta name="twitter:image" content="https://nimbus.icu/og/project-atlas-docs.png">
+<link rel="canonical" href="https://nimbus.icu/projects/atlas-docs/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Atlas 文档站","description":"文档站生成器，0 配置开箱即用。","url":"https://nimbus.icu/projects/atlas-docs/","image":"https://nimbus.icu/og/project-atlas-docs.png"}</script>
+<!--
+  背景：Atlas 从“教你用 Atlas”的教程页，变成浏览器里真正能用的多文档生成器。
+  页面：工具栏（新建/导入/导出） / 左侧（搜索 + 多文档 + 当前文档目录） / 右栏（编辑 | 实时预览）
+  交互：多文档切换、自动保存（防抖 500ms，键 nimbus:atlas:docs）、刷新不丢、
+        导入多个 .md、导出整套静态站 ZIP（浏览器内 STORE + CRC32 生成）/ 单篇 HTML / 项目 JSON
+  安全：vendor/md.js 渲染 + 白名单净化；不透传原始 HTML，禁 javascript:，外链 rel="noopener noreferrer"，
+        图片只做占位不发起请求
+-->
+<script>
+/* 主题冷启动：读主站 cookie，没有则跟随系统，避免先浅后深闪一下 */
+(function(){try{
+  var m=document.cookie.match(/(?:^|;\s*)theme=(light|dark)/), d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches
+  var t=m?m[1]:(d?'dark':'light'), r=document.documentElement
+  r.dataset.theme=t; r.style.colorScheme=t
+}catch(e){}})()
+</script>
+<link rel="stylesheet" href="atlas.css">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+</head>
+<body>
+<main class="wrap">
+  <header class="bar">
+    <a class="back" href="/works" data-nimbus-back>← 返回作品集</a>
+    <span class="note">Nimbus · 作品</span>
+  </header>
+
+  <header class="head">
+    <h1>Atlas 文档站</h1>
+    <p class="lead">在浏览器里写 Markdown，左边切文档、右边看效果；写好的整套文档可以导出成能离线打开的静态站。</p>
+    <ul class="tags"><li class="tag">网站</li><li class="tag">文档</li><li class="tag">离线可用</li></ul>
+  </header>
+
+  <section class="stage" id="stage" aria-label="Atlas 文档站工作台">
+    <div class="app" id="app" data-view="edit">
+
+      <aside class="side" id="side">
+        <div class="side-head">
+          <p class="name"><span class="logo" aria-hidden="true">A</span>Atlas 文档</p>
+          <button type="button" class="btn btn-quiet" id="btn-new">+ 新建</button>
+        </div>
+
+        <label class="sr-only" for="doc-search">搜索文档</label>
+        <input class="search-input" id="doc-search" type="search" placeholder="搜索标题或正文…" autocomplete="off" spellcheck="false">
+
+        <ul class="doc-list" id="doc-list" aria-label="文档列表"></ul>
+        <p class="docs-empty" id="docs-empty" hidden>没有匹配的文档</p>
+        <p class="side-count" id="doc-count" aria-live="polite">0/0</p>
+
+        <div class="toc-block" id="toc-block">
+          <p class="toc-title">本文目录</p>
+          <nav class="toc" id="toc" aria-label="当前文档目录"></nav>
+        </div>
+
+        <div class="side-actions">
+          <button type="button" class="btn" id="btn-import">导入 .md</button>
+          <details class="menu" id="export-menu">
+            <summary>导出</summary>
+            <div class="menu-pop" role="menu" aria-label="导出方式">
+              <button type="button" role="menuitem" id="menu-zip">整套静态站（ZIP）</button>
+              <button type="button" role="menuitem" id="menu-single">当前文档（HTML）</button>
+              <button type="button" role="menuitem" id="menu-json">项目数据（JSON）</button>
+            </div>
+          </details>
+          <input type="file" id="file-input" accept=".md,.markdown,text/markdown" multiple hidden>
+        </div>
+      </aside>
+
+      <div class="panel">
+        <div class="dochead">
+          <label class="sr-only" for="doc-title">文档标题</label>
+          <input class="doc-title" id="doc-title" type="text" placeholder="未命名文档" maxlength="120" autocomplete="off">
+          <div class="dochead-actions">
+            <span class="save-state" id="save-state" aria-live="polite">就绪</span>
+            <button type="button" class="btn btn-danger" id="btn-delete">删除</button>
+          </div>
+        </div>
+
+        <div class="tabs" id="tabs" role="tablist" aria-label="编辑与预览切换">
+          <button type="button" class="tab" id="tab-edit" role="tab" data-view="edit" aria-selected="true" aria-controls="field-edit">编辑</button>
+          <button type="button" class="tab" id="tab-preview" role="tab" data-view="preview" aria-selected="false" aria-controls="field-preview">预览</button>
+        </div>
+
+        <div class="split">
+          <div class="col-edit" id="field-edit" role="tabpanel" aria-labelledby="tab-edit">
+            <span class="col-label">MARKDOWN</span>
+            <label class="sr-only" for="editor">Markdown 源码</label>
+            <textarea class="editor" id="editor" spellcheck="false" placeholder="# 标题&#10;&#10;从一级标题开始写，它会成为这篇文档的名字。"></textarea>
+          </div>
+          <div class="col-prev" id="field-preview" role="tabpanel" aria-labelledby="tab-preview">
+            <span class="col-label">预览</span>
+            <p class="preview-empty" id="preview-empty" hidden>左边写点东西，这里会实时出现排版结果。</p>
+            <article class="md" id="preview" aria-label="文档预览"></article>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Nimbus · 作品</span>
+    <code>/projects/atlas-docs/</code>
+  </footer>
+</main>
+
+<p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
+
+<dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">删除文档</h2>
+  <p id="confirm-text">删除后不能恢复。</p>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="confirm-no">取消</button>
+    <button type="button" class="btn btn-danger" id="confirm-yes">删除</button>
+  </div>
+</dialog>
+
+<noscript>
+  <p class="wrap">Atlas 工作台需要 JavaScript：渲染、保存与导出都在浏览器里完成。</p>
+</noscript>
+
+<script src="vendor/md.js" defer></script>
+<script src="app.js" defer></script>
+  <script src="/projects/nimbus-nav.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,1340 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Prism 配色实验室 · Nimbus 作品</title>
+<meta name="description" content="从一张图里取出一套能用的色板，也可以逐像素取色。">
+<!-- canonical 使用规范地址 /projects/prism-colors/；旧 /index.html 会 301 到这里 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nimbus">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="Prism 配色实验室 · Nimbus 作品">
+<meta property="og:description" content="从一张图里取出一套能用的色板。">
+<meta property="og:url" content="https://nimbus.icu/projects/prism-colors/">
+<meta property="og:image" content="https://nimbus.icu/og/project-prism-colors.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Prism 配色实验室 · Nimbus 作品">
+<meta name="twitter:description" content="从一张图里取出一套能用的色板。">
+<meta name="twitter:image" content="https://nimbus.icu/og/project-prism-colors.png">
+<link rel="canonical" href="https://nimbus.icu/projects/prism-colors/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Prism 配色实验室","description":"从一张图里取出一套能用的色板。","url":"https://nimbus.icu/projects/prism-colors/","image":"https://nimbus.icu/og/project-prism-colors.png"}</script>
+<!--
+  背景：从一张图里取出一套能用的色板。
+  页面：左（示例图/本地图预览 + 放大镜取色 + 已取颜色） / 右（5 个主色块 + HEX + 占比） / 页脚
+  交互：
+    1) 选本地图片 → 解码（createImageBitmap，EXIF from-image）→ 绘到按原尺寸建立的 canvas（最大边 >4096 等比缩到 4096）
+       → 一次性 getImageData 缓存 RGBA，之后移动只读缓存；
+    2) 图区 hover / 触摸拖动 / 键盘方向键 → 9×9 源像素放大镜（117px，pixelated）+ 中心十字线与像素框，
+       旁边显示 HEX / R / G / B / A / 坐标；
+    3) 点击、轻触、Enter/空格 或"取色"按钮 → 进入"已取颜色"记录（去重、最多 12、最新在前），可复制、可加入主色板；
+    4) 主色板仍由整图 RGB 分箱取前 5 色，点色块复制 HEX；可按当前色板导出 CSS 变量 / Tailwind / JSON（本地 Blob 下载，零请求）；
+    5) 屏幕取色（可选）：支持 EyeDropper 且为安全上下文时，把屏幕颜色记入"已取颜色"（来源"屏幕取色"，无坐标）；不支持或非 HTTPS 时只提示。
+  坐标：显示尺寸 ≠ naturalWidth 用 contain 拟合（留边），映射基于 CSS 像素，天然与 devicePixelRatio 无关。
+  不做：上传服务器、色盲模拟、跨刷新保存历史；屏幕取色结果不写入 localStorage。
+  说明：色块 HEX 是图片取色结果的数据展示，不是界面强调色。零外部请求。
+-->
+<script>
+/* 主题冷启动：读主站 cookie，没有则跟随系统，避免先浅后深闪一下 */
+(function(){try{
+  var m=document.cookie.match(/(?:^|;\s*)theme=(light|dark)/), d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches
+  var t=m?m[1]:(d?'dark':'light'), r=document.documentElement
+  r.dataset.theme=t; r.style.colorScheme=t
+}catch(e){}})()
+</script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#F6FAFF; --surface:#FFFFFF; --surface-2:#F0F5FC;
+  --text:#0F172A; --muted:#64748B; --border:#E2E8F0;
+  --brand:#2563EB; --brand-hover:#1D4ED8; --brand-text:#1D4ED8; --brand-soft:#EFF6FF; --on-brand:#FFFFFF;
+  --success:#059669;
+  --shadow-sm:0 1px 2px rgba(15,23,42,.05);
+  --shadow-card:0 1px 2px rgba(15,23,42,.04), 0 22px 48px -28px rgba(15,23,42,.22);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
+  --font-mono:"SFMono-Regular",ui-monospace,Menlo,Consolas,"Liberation Mono",monospace;
+  --radius-md:16px; --radius-lg:22px;
+  --checker-a:rgba(100,116,139,.26);
+  --checker-base:#F8FAFC;
+}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#171A1F; --surface:#1E222A; --surface-2:#262B34;
+  --text:#F5F7FA; --muted:#A6B0BE; --border:#2E343E;
+  --brand:#2563EB; --brand-hover:#3B82F6; --brand-text:#7CB0FF; --brand-soft:#1B2638; --on-brand:#FFFFFF;
+  --success:#34D399;
+  --shadow-card:0 4px 18px -10px rgba(0,0,0,.5);
+  --checker-a:rgba(226,232,240,.18);
+  --checker-base:#141920;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:var(--font); font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+h1,p,dl,dd{margin:0}
+button{font:inherit; color:inherit; cursor:pointer}
+a{color:inherit}
+::selection{background:var(--brand-soft); color:var(--brand-text)}
+:focus-visible{outline:2px solid var(--brand-text); outline-offset:2px; border-radius:8px}
+.wrap{max-width:960px; margin:0 auto; padding:24px 16px 56px}
+.bar{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:28px}
+.back{display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px; border-radius:var(--radius-md); background:var(--brand-soft); color:var(--text); text-decoration:none; font-size:14px; font-weight:500}
+.back:hover{color:var(--brand-text)}
+.note{font-size:14px; color:var(--muted)}
+.head{margin-bottom:24px}
+h1{font-size:28px; line-height:1.2; letter-spacing:-.01em; margin-bottom:8px}
+.lead{color:var(--muted); max-width:52ch}
+.tags{display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 0; padding:0; list-style:none}
+.tag{display:inline-block; padding:5px 9px; border-radius:8px; background:var(--brand-soft); color:var(--brand-text); font-size:12px; line-height:1; font-weight:500}
+.stage{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:24px; box-shadow:var(--shadow-card)}
+.foot{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:28px; color:var(--muted); font-size:13px}
+.foot code{font-size:11.5px; letter-spacing:-.01em}
+
+.layout{display:grid; grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr); gap:26px; align-items:start}
+.kicker{font-size:10.5px; font-weight:600; letter-spacing:.12em; color:var(--muted); line-height:1.4}
+
+/* ---- 图片区 ---- */
+.frame{
+  position:relative; margin-top:9px; border-radius:18px; overflow:hidden;
+  border:1px solid var(--border); background:#1E2A44; box-shadow:var(--shadow-sm);
+  cursor:crosshair; touch-action:none;
+  -webkit-user-select:none; user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.frame:focus-visible{outline:2px solid var(--brand-text); outline-offset:3px; border-radius:18px}
+.frame.is-disabled{cursor:not-allowed}
+canvas{display:block; width:100%; aspect-ratio:4/3}
+.badge{position:absolute; left:12px; top:12px; padding:4px 8px; border-radius:999px; background:rgba(10,16,30,.55); color:#E8EEFA; font-size:10.5px; line-height:1.4; letter-spacing:.04em}
+
+.tools{display:flex; flex-wrap:wrap; gap:8px; margin-top:13px}
+.pick{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 15px;
+  border:0; border-radius:var(--radius-md); background:var(--brand); color:var(--on-brand);
+  font-size:13.5px; font-weight:500; line-height:1;
+  box-shadow:0 12px 24px -16px rgba(37,99,235,.8);
+}
+.pick:hover{background:var(--brand-hover)}
+.pick svg{width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.pick.ghost{background:var(--brand-soft); color:var(--brand-text); box-shadow:none; border:1px solid var(--border)}
+.pick.ghost:hover{background:var(--surface-2)}
+.pick[disabled]{opacity:.45; cursor:not-allowed; box-shadow:none}
+.pick[disabled]:hover{background:var(--brand); transform:none}
+.pick.ghost[disabled]:hover{background:var(--brand-soft)}
+
+.pr-keys{margin-top:10px; font-size:11.5px; line-height:1.9; color:var(--muted)}
+.pr-keys kbd{font-family:var(--font-mono); font-size:10.5px; padding:1px 5px; border-radius:6px; border:1px solid var(--border); background:var(--surface-2); color:var(--text)}
+.notice{margin-top:9px; font-size:12px; line-height:1.6; color:var(--brand-text); background:var(--brand-soft); border-radius:10px; padding:8px 10px}
+.notice:empty{display:none}
+.pr-screen-note{margin-top:9px; padding:7px 10px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); font-size:12px; line-height:1.5; color:var(--muted)}
+.pr-screen-note[hidden]{display:none}
+.pr-note{margin-top:9px; font-size:12px; line-height:1.6; color:var(--muted); max-width:38ch}
+
+/* ---- 已取颜色 ---- */
+.hist-head{display:flex; align-items:center; gap:10px; margin-top:18px; padding-top:14px; border-top:1px solid var(--border)}
+.hist-count{margin-left:auto; font-size:11.5px; color:var(--muted); line-height:1.4; font-variant-numeric:tabular-nums}
+.hist-clear{min-height:44px; padding:0 12px; border-radius:12px; border:1px solid var(--border); background:var(--surface-2); color:var(--muted); font-size:12px; line-height:1}
+.hist-clear:hover{color:var(--text)}
+.hist-clear[disabled]{opacity:.45; cursor:not-allowed}
+.h-empty{margin:10px 0 0; font-size:12px; line-height:1.6; color:var(--muted)}
+.h-empty[hidden]{display:none}
+.hist{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin:10px 0 0; padding:0; list-style:none}
+.h-item{display:flex; align-items:stretch; min-width:0; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); overflow:hidden}
+.h-item:focus-within{outline:2px solid var(--brand-text); outline-offset:-2px}
+.h-main{flex:1; display:flex; align-items:center; gap:7px; min-width:0; min-height:44px; padding:5px 4px 5px 7px; border:0; background:transparent; text-align:left}
+.h-main:hover{background:var(--brand-soft)}
+.h-chip{position:relative; width:30px; height:30px; flex:none; border-radius:9px; overflow:hidden; box-shadow:inset 0 0 0 1px rgba(15,23,42,.14)}
+.h-chip-fill{position:absolute; inset:0}
+.h-text{min-width:0; display:flex; flex-direction:column; gap:1px}
+.h-hex{font-family:var(--font-mono); font-size:11px; line-height:1.35; letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.h-xy{font-size:10.5px; line-height:1.3; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums}
+.h-add{flex:none; min-width:44px; min-height:44px; padding:0 7px; border:0; border-left:1px solid var(--border); background:transparent; color:var(--brand-text); font-size:11.5px; font-weight:500; line-height:1}
+.h-add:hover{background:var(--brand-soft)}
+.h-item.is-copied{outline:2px solid var(--brand-text); outline-offset:-2px}
+.h-item.is-new{animation:flash .3s ease-out}
+
+/* ---- 主色板 ---- */
+.pr-head{display:flex; align-items:center; justify-content:space-between; gap:8px 10px; flex-wrap:wrap}
+.pr-head-side{display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; min-width:0; margin-left:auto}
+.pr-count{font-size:11.5px; color:var(--muted); line-height:1.4}
+.pr-export{position:relative; flex:none}
+.pr-export-btn{
+  display:inline-flex; align-items:center; gap:5px; min-height:40px; padding:0 12px;
+  border:1px solid var(--border); border-radius:11px; background:var(--surface-2); color:var(--text);
+  font-size:12px; font-weight:500; line-height:1; white-space:nowrap; list-style:none; cursor:pointer;
+  -webkit-user-select:none; user-select:none;
+}
+.pr-export-btn::-webkit-details-marker{display:none}
+.pr-export-btn::marker{content:""}
+.pr-export-btn:hover{background:var(--brand-soft); color:var(--brand-text)}
+.pr-export[open] .pr-export-btn{background:var(--brand-soft); color:var(--brand-text); border-color:var(--brand-text)}
+.pr-export-btn[aria-disabled="true"]{opacity:.5; cursor:not-allowed}
+.pr-export-caret{font-size:9px; line-height:1; opacity:.75}
+.pr-export-menu{
+  display:none; position:absolute; right:0; top:calc(100% + 6px); z-index:30;
+  min-width:150px; padding:5px; border:1px solid var(--border); border-radius:12px;
+  background:var(--surface); box-shadow:0 18px 40px -20px rgba(15,23,42,.45);
+}
+.pr-export[open] .pr-export-menu{display:grid; gap:2px}
+.pr-export-item{
+  display:flex; align-items:center; width:100%; min-height:44px; padding:0 10px;
+  border:0; border-radius:8px; background:transparent; color:var(--text);
+  font-size:12.5px; line-height:1.3; text-align:left; white-space:nowrap;
+}
+.pr-export-item:hover{background:var(--brand-soft); color:var(--brand-text)}
+.pr-export-item[disabled]{opacity:.45; cursor:not-allowed}
+.pr-export-item[disabled]:hover{background:transparent; color:var(--text)}
+.swatches{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:9px; margin:9px 0 0; padding:0; list-style:none}
+.swatch{display:flex; flex-direction:column; gap:7px; min-width:0}
+.band{position:relative; display:block; width:100%; height:156px; padding:0; border-radius:14px; border:1px solid var(--border); overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,.16); transition:transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s}
+.band:hover{transform:translateY(-2px)}
+.band-fill{position:absolute; inset:0; border-radius:inherit}
+.swatch.is-new .band{animation:pop .4s cubic-bezier(.2,.8,.2,1)}
+.swatch.is-copied .band{outline:2px solid var(--brand-text); outline-offset:2px}
+@keyframes pop{from{transform:scale(.94); opacity:.4}to{transform:scale(1); opacity:1}}
+@keyframes flash{0%{box-shadow:inset 0 0 0 2px var(--brand-text)}100%{box-shadow:inset 0 0 0 2px rgba(37,99,235,0)}}
+.meta{display:flex; flex-direction:column; gap:1px; min-width:0}
+.sname{font-size:12px; font-weight:500; line-height:1.4}
+.shex{font-family:var(--font-mono); font-size:10.5px; line-height:1.5; letter-spacing:-.01em; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.share{font-size:10.5px; line-height:1.4; color:var(--muted); font-variant-numeric:tabular-nums}
+.tip{display:flex; align-items:center; gap:6px; margin-top:13px; padding-top:12px; border-top:1px solid var(--border); font-size:11.5px; line-height:1.5; color:var(--muted); min-height:36px}
+.tip svg{width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none}
+.tip b{font-weight:500; color:var(--text)}
+
+/* ---- 棋盘（透明像素） ---- */
+.checker{
+  background-color:var(--checker-base);
+  background-image:
+    linear-gradient(45deg,var(--checker-a) 25%,transparent 25%,transparent 75%,var(--checker-a) 75%),
+    linear-gradient(45deg,var(--checker-a) 25%,transparent 25%,transparent 75%,var(--checker-a) 75%);
+  background-size:10px 10px; background-position:0 0,5px 5px;
+}
+
+/* ---- 放大镜 ---- */
+.loupe{
+  position:fixed; left:0; top:0; z-index:60;
+  display:flex; align-items:flex-start; gap:8px; padding:8px;
+  border-radius:14px; background:var(--surface); border:1px solid var(--border);
+  box-shadow:0 18px 40px -22px rgba(15,23,42,.6);
+  opacity:0; transform:translateY(4px); pointer-events:none;
+  transition:opacity .16s ease, transform .16s ease;
+  max-width:calc(100vw - 20px);
+}
+.loupe.is-on{opacity:1; transform:none}
+.loupe-view{display:block; flex:none; width:117px; height:117px; border-radius:8px; image-rendering:pixelated; background:#fff}
+.loupe-info{width:124px; min-width:0; display:flex; flex-direction:column; gap:2px}
+.loupe-chip{position:relative; display:block; height:26px; margin-bottom:3px; border-radius:8px; overflow:hidden; box-shadow:inset 0 0 0 1px rgba(15,23,42,.16)}
+.loupe-chip-fill{position:absolute; inset:0}
+.loupe-hex{font-family:var(--font-mono); font-size:13px; line-height:1.3; letter-spacing:-.02em; font-weight:500}
+.loupe-rgb{font-size:10.5px; line-height:1.45; color:var(--muted); font-variant-numeric:tabular-nums}
+.loupe-alpha{font-size:10.5px; line-height:1.45; color:var(--muted)}
+.loupe-xy{font-family:var(--font-mono); font-size:10.5px; line-height:1.45; color:var(--muted)}
+
+/* ---- Toast ---- */
+.toast{
+  position:fixed; left:50%; bottom:22px; z-index:70;
+  transform:translateX(-50%) translateY(10px); opacity:0;
+  transition:opacity .16s ease, transform .16s ease;
+  pointer-events:none; max-width:calc(100vw - 32px);
+  padding:9px 14px; border-radius:999px; background:var(--text); color:var(--bg);
+  font-size:12.5px; line-height:1.4; box-shadow:0 12px 30px -18px rgba(15,23,42,.6);
+}
+.toast.is-on{opacity:1; transform:translateX(-50%) translateY(0)}
+
+.sr{position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0}
+
+@media (max-width:720px){
+  .wrap{padding:16px 12px 44px}
+  .stage{padding:16px}
+  .layout{grid-template-columns:minmax(0,1fr); gap:20px}
+  .band{height:112px}
+  .swatches{gap:6px}
+  .shex{font-size:9.5px}
+  .hist{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .pr-keys{font-size:11px}
+}
+@media (max-width:420px){
+  .loupe{gap:6px; padding:7px}
+  .loupe-info{width:112px}
+}
+@media (prefers-reduced-motion: reduce){
+  .band,.loupe,.toast,.h-main,.swatch.is-new .band,.h-item.is-new{transition:none; animation:none}
+  .band:hover{transform:none}
+}
+</style>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+</head>
+<body>
+<main class="wrap">
+  <header class="bar">
+    <a class="back" href="/works" data-nimbus-back>← 返回作品集</a>
+    <span class="note">Nimbus · 作品</span>
+  </header>
+
+  <header class="head">
+    <h1>Prism 配色实验室</h1>
+    <p class="lead">从一张图里取出一套能用的色板，也可以逐像素取色。</p>
+    <ul class="tags"><li class="tag">实验</li><li class="tag">配色</li></ul>
+  </header>
+
+  <section class="stage" aria-label="Prism 配色实验室">
+    <div class="layout">
+      <div>
+        <p class="kicker">本地图片</p>
+        <div class="frame" id="prFrame" tabindex="0" role="group" aria-describedby="prKeys"
+             aria-label="图片取色区">
+          <canvas id="prCanvas" role="img" aria-label="待取色的图片预览"></canvas>
+          <span class="badge" id="prBadge">示例图</span>
+        </div>
+        <div class="tools">
+          <input class="sr" id="prFile" type="file" accept="image/*" tabindex="-1">
+          <button class="pick" id="prPick" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h3l1.5-2h3l1.5 2h2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.2"/></svg>
+            选择图片
+          </button>
+          <button class="pick ghost" id="prScreenPick" type="button" aria-describedby="prScreenNote">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5l4 4M4 20l4.2-1L19 8.2a2.8 2.8 0 0 0-4-4L4.3 15 4 20Z"/></svg>
+            屏幕取色
+          </button>
+          <button class="pick ghost" id="prGrab" type="button" aria-describedby="prKeys">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v3.6M12 16.9v3.6M3.5 12h3.6M16.9 12h3.6"/><circle cx="12" cy="12" r="3.1"/></svg>
+            取色
+          </button>
+        </div>
+        <p class="pr-screen-note" id="prScreenNote" hidden></p>
+        <p class="pr-keys" id="prKeys">
+          <kbd>方向键</kbd> 移动 1 像素 · <kbd>Shift</kbd> + <kbd>方向键</kbd> 移动 10 像素 · <kbd>Enter</kbd> 或 <kbd>空格</kbd> 取色 · <kbd>Esc</kbd> 关闭放大镜
+        </p>
+        <p class="notice" id="prNotice" role="status"></p>
+        <p class="pr-note">图片只在本地读取，不上传、也不发出请求。坐标是原图像素位置。</p>
+
+        <div class="hist-head">
+          <p class="kicker">已取颜色</p>
+          <span class="hist-count" id="prHistCount">0 / 12</span>
+          <button class="hist-clear" id="prHistClear" type="button" disabled>清空</button>
+        </div>
+        <p class="h-empty" id="prHistEmpty">在图上移动光标，点击、轻触或按 Enter 取色。同一个颜色只记一次。</p>
+        <ul class="hist" id="prHistory"></ul>
+      </div>
+
+      <div>
+        <div class="pr-head">
+          <p class="kicker">主色板</p>
+          <div class="pr-head-side">
+            <span class="pr-count" id="prCount">5 个颜色</span>
+            <details class="pr-export" id="prExport">
+              <summary class="pr-export-btn" id="prExportBtn" aria-haspopup="menu" aria-controls="prExportMenu" aria-expanded="false"><span>导出</span><span class="pr-export-caret" aria-hidden="true">▾</span></summary>
+              <div class="pr-export-menu" id="prExportMenu" role="menu" aria-label="导出当前主色板">
+                <button type="button" class="pr-export-item" role="menuitem" id="prExportCss" data-format="css">CSS 变量</button>
+                <button type="button" class="pr-export-item" role="menuitem" id="prExportTailwind" data-format="tailwind">Tailwind</button>
+                <button type="button" class="pr-export-item" role="menuitem" id="prExportJson" data-format="json">JSON</button>
+              </div>
+            </details>
+          </div>
+        </div>
+        <ul class="swatches" id="prSwatches"></ul>
+        <p class="tip">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
+          <span id="prTip">点色块复制 HEX</span>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Nimbus · 作品</span>
+    <code>/projects/prism-colors/</code>
+  </footer>
+</main>
+
+<div class="loupe" id="prLoupe" aria-hidden="true">
+  <canvas class="loupe-view" id="prLoupeCanvas" width="117" height="117"></canvas>
+  <div class="loupe-info">
+    <span class="loupe-chip checker"><span class="loupe-chip-fill" id="prLoupeFill"></span></span>
+    <span class="loupe-hex" id="prLoupeHex">#FFFFFF</span>
+    <span class="loupe-rgb" id="prLoupeRGB">R 255 · G 255 · B 255</span>
+    <span class="loupe-alpha" id="prLoupeAlpha">A 255</span>
+    <span class="loupe-xy" id="prLoupeXY">(0, 0)</span>
+  </div>
+</div>
+<div class="toast" id="prToast" aria-hidden="true"></div>
+<p class="sr" id="prLive" role="status" aria-live="polite"></p>
+<p class="sr" id="prCoordLive" role="status" aria-live="polite"></p>
+
+<script>
+(function () {
+  'use strict';
+
+  var MAX_SIDE = 4096;      // 最大边上限（超过按比例缩）
+  var GRID = 9;             // 放大镜取 9×9 源像素
+  var CELL = 13;            // 每格 13px → 117px
+  var MAX_HIST = 12;
+  var MAX_PALETTE = 8;      // 5 个提取色 + 最多 3 个手动加入
+
+  function el(id) { return document.getElementById(id); }
+
+  var frame, canvas, ctx, badge, tip, live, coordLive, notice, swatchList, fileInput,
+      grabBtn, histList, histEmpty, histCount, histClear, toastEl, loupe, loupeCanvas,
+      loupeCtx, loupeHex, loupeRgb, loupeAlpha, loupeXy, loupeFill,
+      screenPick, screenNote, exportBox, exportBtn, exportCss, exportTw, exportJson;
+
+  var srcCanvas = null, srcCtx = null, srcW = 0, srcH = 0, pixels = null;
+  var pickEnabled = false;
+  var cursor = { x: 0, y: 0 }, cursorReady = false, loupeOn = false, dragging = false;
+  var viewW = 0, viewH = 0, display = { ox: 0, oy: 0, dw: 0, dh: 0 };
+  var extracted = [], manual = [], colors = [], history = [];
+  var screenMode = 'ok';
+  var lupeBuf = null, lupeBufCtx = null;
+  var smallCanvas = null, smallCtx = null;
+  var tipTimer = null, toastTimer = null, coordTimer = null, coordPending = null,
+      liveTimer = null, resizeTimer = null, loadToken = 0;
+
+  /* ---------- 小工具 ---------- */
+  function hex2(n) { return (n < 16 ? '0' : '') + n.toString(16); }
+  function hexOf(p) { return '#' + hex2(p.r) + hex2(p.g) + hex2(p.b); }
+  function rgbaOf(p) {
+    if (p.a >= 255) return hexOf(p);
+    return 'rgba(' + p.r + ',' + p.g + ',' + p.b + ',' + (Math.round(p.a / 255 * 1000) / 1000) + ')';
+  }
+  /* 解析 #RRGGBB（EyeDropper 的 sRGBHex）；返回小写 hex 与 RGBA */
+  function parseHex(value) {
+    if (typeof value !== 'string') return null;
+    var m = /^#([0-9a-f]{6})$/i.exec(value.trim());
+    if (!m) return null;
+    var n = parseInt(m[1], 16);
+    return {
+      hex: '#' + m[1].toLowerCase(),
+      r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 255
+    };
+  }
+  function luma(p) { return (0.299 * p.r + 0.587 * p.g + 0.114 * p.b) / 255; }
+  function clampNum(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  /* 屏幕阅读器播报：内容重复时不重复轰炸；移动类用节流 */
+  function announceLive(msg) {
+    if (liveTimer) clearTimeout(liveTimer);
+    live.textContent = '';
+    liveTimer = setTimeout(function () {
+      liveTimer = null;
+      live.textContent = msg;
+    }, 40);
+  }
+  function announceCoord(x, y) {
+    coordPending = { x: x, y: y };
+    if (coordTimer) return;
+    coordTimer = setTimeout(function () {
+      coordTimer = null;
+      var p = coordPending; coordPending = null;
+      if (!p || !pixels) return;
+      var px = pixelAt(p.x, p.y);
+      if (!px) return;
+      coordLive.textContent = '光标 ' + p.x + ', ' + p.y + ' · ' + hexOf(px).toUpperCase();
+    }, 700);
+  }
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('is-on');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('is-on'); toastTimer = null; }, 1500);
+  }
+  function setNotice(msg) { notice.textContent = msg || ''; }
+  function flashEl(node) {
+    if (!node) return;
+    node.classList.remove('is-copied');
+    void node.offsetWidth;
+    node.classList.add('is-copied');
+    setTimeout(function () { node.classList.remove('is-copied'); }, 600);
+  }
+
+  function setPickEnabled(on) {
+    pickEnabled = !!on;
+    frame.classList.toggle('is-disabled', !pickEnabled);
+    frame.setAttribute('aria-disabled', pickEnabled ? 'false' : 'true');
+    if (pickEnabled) frame.setAttribute('tabindex', '0');
+    else frame.removeAttribute('tabindex');
+    grabBtn.disabled = !pickEnabled;
+    if (!pickEnabled) setLoupeOn(false);
+  }
+
+  /* ---------- 画布尺寸 / 拟合 ---------- */
+  function sizeCanvas() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var rect = canvas.getBoundingClientRect();
+    var w = rect.width || canvas.clientWidth || 420;
+    var h = rect.height || Math.round(w * 0.75);
+    viewW = w; viewH = h;
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+  }
+
+  /* contain 拟合：整张图完整可见，留边部分不取色 */
+  function drawDisplay() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!srcCanvas || !viewW || !viewH) { display = { ox: 0, oy: 0, dw: 0, dh: 0 }; return; }
+    var s = Math.min(viewW / srcW, viewH / srcH);
+    var dw = srcW * s, dh = srcH * s;
+    var ox = (viewW - dw) / 2, oy = (viewH - dh) / 2;
+    display = { ox: ox, oy: oy, dw: dw, dh: dh };
+    ctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(srcCanvas, ox * dpr, oy * dpr, dw * dpr, dh * dpr);
+  }
+
+  /* 显示 CSS 坐标 → 源像素坐标（基于原图，与 devicePixelRatio 无关） */
+  function toSource(cssX, cssY, clamp) {
+    if (!display.dw || !display.dh) return null;
+    var fx = (cssX - display.ox) / display.dw;
+    var fy = (cssY - display.oy) / display.dh;
+    if (!clamp && (fx < 0 || fx > 1 || fy < 0 || fy > 1)) return null;
+    fx = clampNum(fx, 0, 1); fy = clampNum(fy, 0, 1);
+    return {
+      x: Math.min(srcW - 1, Math.floor(fx * srcW)),
+      y: Math.min(srcH - 1, Math.floor(fy * srcH))
+    };
+  }
+  function toCssPoint(x, y) {
+    return {
+      cx: display.ox + (x + 0.5) / srcW * display.dw,
+      cy: display.oy + (y + 0.5) / srcH * display.dh
+    };
+  }
+  function eventPoint(e, clamp) {
+    var r = canvas.getBoundingClientRect();
+    return toSource(e.clientX - r.left, e.clientY - r.top, clamp);
+  }
+  function pixelAt(x, y) {
+    if (!pixels || x < 0 || y < 0 || x >= srcW || y >= srcH) return null;
+    var i = (y * srcW + x) * 4;
+    return { r: pixels[i], g: pixels[i + 1], b: pixels[i + 2], a: pixels[i + 3] };
+  }
+
+  /* ---------- 取色源：按原尺寸（或缩到 4096）建 canvas，一次性缓存 RGBA ---------- */
+  function makeCanvas(w, h) {
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var g = c.getContext('2d', { willReadFrequently: true });
+    return { canvas: c, ctx: g };
+  }
+
+  function useSource(s, opts) {
+    opts = opts || {};
+    srcCanvas = s.canvas;
+    srcCtx = s.ctx;
+    srcW = s.canvas.width;
+    srcH = s.canvas.height;
+    pixels = null;
+    var readable = true;
+    try {
+      pixels = srcCtx.getImageData(0, 0, srcW, srcH).data;
+    } catch (err) {
+      readable = false;
+    }
+    if (!readable || !pixels) {
+      setNotice('这张图读不出像素（格式不受支持），取色已禁用；主色板可能仍是上一次的结果。');
+      setPickEnabled(false);
+    } else {
+      setNotice(opts.notice || '');
+      setPickEnabled(true);
+    }
+    badge.textContent = opts.badge || ('本地 ' + srcW + '×' + srcH);
+    manual = [];
+    cursor = { x: Math.floor(srcW / 2), y: Math.floor(srcH / 2) };
+    cursorReady = false;
+    setLoupeOn(false);
+    repaint();
+  }
+
+  function repaint() {
+    sizeCanvas();
+    drawDisplay();
+    analyze();
+  }
+
+  /* 示例图：本地绘制到 1280×960 的源画布（不是外部图片），因此示例图也能取色 */
+  function drawSampleInto(g, w, h) {
+    var sky = g.createLinearGradient(0, 0, 0, h * 0.78);
+    sky.addColorStop(0, '#1E2A44'); sky.addColorStop(0.38, '#4B3A6B');
+    sky.addColorStop(0.52, '#B96A78'); sky.addColorStop(0.68, '#E08A6E'); sky.addColorStop(0.8, '#F2A46B'); sky.addColorStop(0.94, '#F5E3C8');
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    var sunX = w * 0.54, sunY = h * 0.44, r = w * 0.125;
+    g.beginPath(); g.arc(sunX, sunY, r, 0, Math.PI * 2);
+    g.fillStyle = '#F5E3C8'; g.fill();
+    g.save(); g.globalAlpha = 0.35;
+    try { g.filter = 'blur(6px)'; } catch (e) {}
+    g.beginPath(); g.arc(sunX, sunY, r * 1.5, 0, Math.PI * 2); g.fillStyle = '#F5E3C8'; g.fill(); g.restore();
+    g.fillStyle = '#3E3159';
+    g.beginPath(); g.ellipse(w * 0.36, h * 0.7, w * 0.44, h * 0.28, -0.14, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2A2342';
+    g.beginPath(); g.ellipse(w * 0.78, h * 0.76, w * 0.36, h * 0.22, 0.12, 0, Math.PI * 2); g.fill();
+    var water = g.createLinearGradient(0, h * 0.8, 0, h);
+    water.addColorStop(0, '#5B4B7A'); water.addColorStop(1, '#1E2A44');
+    g.fillStyle = water; g.fillRect(0, h * 0.8, w, h * 0.2);
+    g.save(); g.globalAlpha = 0.55;
+    var glow = g.createLinearGradient(0, h * 0.8, 0, h * 0.94);
+    glow.addColorStop(0, 'rgba(245,227,200,.8)'); glow.addColorStop(1, 'rgba(245,227,200,0)');
+    g.fillStyle = glow; g.fillRect(sunX - w * 0.05, h * 0.8, w * 0.1, h * 0.14); g.restore();
+  }
+
+  function loadSample() {
+    var s = makeCanvas(1280, 960);
+    drawSampleInto(s.ctx, 1280, 960);
+    useSource(s, { badge: '示例图' });
+  }
+
+  /* ---------- 解码：EXIF from-image + 4096 上限 ---------- */
+  function decodeViaImg(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      var done = false;
+      img.onload = function () {
+        if (done) return; done = true;
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = function () {
+        if (done) return; done = true;
+        URL.revokeObjectURL(url);
+        reject(new Error('decode failed'));
+      };
+      img.src = url;
+    });
+  }
+  function decodeImage(file) {
+    if (typeof window.createImageBitmap === 'function') {
+      return window.createImageBitmap(file, { imageOrientation: 'from-image' })
+        .then(function (bmp) {
+          if (bmp && bmp.width && bmp.height) return bmp;
+          if (bmp && bmp.close) { try { bmp.close(); } catch (e) {} }
+          return decodeViaImg(file);
+        })
+        .catch(function () { return decodeViaImg(file); });
+    }
+    return decodeViaImg(file);
+  }
+
+  function loadFile(file) {
+    var token = ++loadToken;
+    var name = file.name || '图片';
+    if (file.type === 'image/svg+xml' || /\.svg$/i.test(name)) {
+      setNotice('SVG 是矢量图，浏览器读不到逐像素颜色，取色已禁用。请换 PNG / JPG / WebP / GIF。');
+      setPickEnabled(false);
+      announceLive('SVG 不支持取色，取色已禁用');
+      showToast('SVG 不支持取色');
+      return;
+    }
+    if (file.type && file.type.indexOf('image/') !== 0) {
+      setNotice('这不是图片文件，请选择 PNG / JPG / WebP / GIF。');
+      showToast('请选择图片文件');
+      return;
+    }
+    setNotice('正在读取图片…');
+    decodeImage(file).then(function (img) {
+      if (token !== loadToken) return;
+      var w0 = img.naturalWidth || img.width || 0;
+      var h0 = img.naturalHeight || img.height || 0;
+      if (!w0 || !h0) throw new Error('empty image');
+      var scale = Math.min(1, MAX_SIDE / Math.max(w0, h0));
+      var w = Math.max(1, Math.round(w0 * scale));
+      var h = Math.max(1, Math.round(h0 * scale));
+      var s = makeCanvas(w, h);
+      s.ctx.imageSmoothingEnabled = scale < 1;
+      if ('imageSmoothingQuality' in s.ctx) s.ctx.imageSmoothingQuality = 'high';
+      s.ctx.drawImage(img, 0, 0, w, h);
+      if (img.close) { try { img.close(); } catch (e) {} }
+      var note = scale < 1
+        ? '图片过大（' + w0 + '×' + h0 + '），已按比例缩到 ' + w + '×' + h + ' 处理。'
+        : '';
+      useSource(s, { badge: '本地 ' + w + '×' + h, notice: note });
+    }).catch(function () {
+      if (token !== loadToken) return;
+      setNotice('这张图片读不了，换一张试试（PNG / JPG / WebP / GIF）。');
+      showToast('这张图片读不了');
+      announceLive('图片读取失败');
+    });
+  }
+
+  /* ---------- 主色板：整图 RGB 分箱取前 5（保留原有逻辑） ---------- */
+  function analyze() {
+    if (!srcCanvas) { extracted = []; colors = manual.slice(); render(); return; }
+    var sw = 90, sh = Math.max(1, Math.round(90 * srcH / srcW));
+    if (!smallCanvas || smallCanvas.width !== sw || smallCanvas.height !== sh) {
+      smallCanvas = document.createElement('canvas');
+      smallCanvas.width = sw; smallCanvas.height = sh;
+      smallCtx = smallCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    smallCtx.clearRect(0, 0, sw, sh);
+    smallCtx.imageSmoothingEnabled = true;
+    smallCtx.drawImage(srcCanvas, 0, 0, sw, sh);
+    var data = null;
+    try { data = smallCtx.getImageData(0, 0, sw, sh).data; } catch (e) { data = null; }
+    if (!data) { extracted = []; colors = manual.slice(); render(); return; }
+    var bins = {}, total = 0;
+    for (var i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 125) continue;
+      var key = (data[i] >> 3) + ',' + (data[i + 1] >> 3) + ',' + (data[i + 2] >> 3);
+      var b = bins[key] || (bins[key] = { n: 0, r: 0, g: 0, b: 0 });
+      b.n++; b.r += data[i]; b.g += data[i + 1]; b.b += data[i + 2]; total++;
+    }
+    if (!total) { extracted = []; colors = manual.slice(); render(); return; }
+    var list = Object.keys(bins).map(function (k) {
+      var b = bins[k];
+      return { n: b.n, r: Math.round(b.r / b.n), g: Math.round(b.g / b.n), b: Math.round(b.b / b.n) };
+    }).sort(function (a, c) { return c.n - a.n });
+    var picked = [];
+    function far(c) {
+      return picked.every(function (p) {
+        return Math.abs(p.r - c.r) + Math.abs(p.g - c.g) + Math.abs(p.b - c.b) > 60;
+      });
+    }
+    list.forEach(function (c) { if (picked.length < 5 && far(c)) picked.push(c); });
+    list.forEach(function (c) { if (picked.length < 5 && picked.indexOf(c) < 0) picked.push(c); });
+    picked.sort(function (a, c) {
+      var la = a.r * .299 + a.g * .587 + a.b * .114, lc = c.r * .299 + c.g * .587 + c.b * .114;
+      return la - lc;
+    });
+    extracted = picked.map(function (c, i) {
+      return {
+        hex: '#' + hex2(c.r) + hex2(c.g) + hex2(c.b),
+        r: c.r, g: c.g, b: c.b, a: 255,
+        share: c.n / total,
+        name: '主色 0' + (i + 1)
+      };
+    });
+    manual = manual.filter(function (m) {
+      return !extracted.some(function (x) { return x.hex === m.hex; });
+    });
+    render();
+  }
+
+  function render() {
+    colors = extracted.concat(manual);
+    updateExportState();
+    swatchList.textContent = '';
+    colors.forEach(function (c) {
+      var li = document.createElement('li'); li.className = 'swatch';
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'band checker';
+      var fill = document.createElement('span');
+      fill.className = 'band-fill';
+      fill.style.background = rgbaOf(c);
+      if (luma(c) > 0.86) fill.style.boxShadow = 'inset 0 0 0 1px rgba(15,23,42,.12)';
+      btn.appendChild(fill);
+      btn.setAttribute('aria-label', '复制 ' + c.hex.toUpperCase() + (c.manual ? '（手动加入）' : ''));
+      btn.addEventListener('click', function () { copyHex(c.hex, li); });
+
+      var meta = document.createElement('span'); meta.className = 'meta';
+      var name = document.createElement('span'); name.className = 'sname'; name.textContent = c.name;
+      var hexText = document.createElement('span'); hexText.className = 'shex'; hexText.textContent = c.hex.toUpperCase();
+      meta.appendChild(name); meta.appendChild(hexText);
+
+      var share = document.createElement('span'); share.className = 'share';
+      share.textContent = c.manual
+        ? (c.source === 'screen' ? '屏幕取色' : ('取色 ' + c.x + ',' + c.y))
+        : (Math.round(c.share * 100) + '%');
+
+      li.appendChild(btn); li.appendChild(meta); li.appendChild(share);
+      swatchList.appendChild(li);
+    });
+    var count = colors.length + ' 个颜色';
+    if (manual.length) count += '（' + manual.length + ' 个来自取色）';
+    el('prCount').textContent = count;
+  }
+
+  /* ---------- 复制 ---------- */
+  function copyHex(value, node) {
+    function done(ok) {
+      if (!ok) {
+        tip.textContent = '复制失败，请手动选中 HEX';
+        announceLive('复制失败');
+        return;
+      }
+      var hex = value.toUpperCase();
+      tip.textContent = '已复制 ' + hex;
+      announceLive('已复制 ' + hex);
+      showToast('已复制 ' + hex);
+      flashEl(node);
+      if (tipTimer) clearTimeout(tipTimer);
+      tipTimer = setTimeout(function () {
+        tip.textContent = '点色块复制 HEX';
+        tipTimer = null;
+      }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(function () { done(true); }, function () { fallback(value, done); });
+    } else {
+      fallback(value, done);
+    }
+  }
+  function fallback(value, done) {
+    try {
+      var box = document.createElement('textarea');
+      box.value = value; box.setAttribute('readonly', '');
+      box.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(box); box.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(box);
+      done(ok);
+    } catch (e) { done(false); }
+  }
+
+  /* ---------- 已取颜色记录 ---------- */
+  function colorKey(h) { return h.hex + (h.a < 255 ? '|' + h.a : ''); }
+
+  function historyOrigin(h) {
+    if (h.source === 'screen') return '屏幕取色';
+    return '(' + h.x + ', ' + h.y + ')' + (h.a < 255 ? ' · A ' + h.a : '');
+  }
+
+  function renderHistory() {
+    histList.textContent = '';
+    history.forEach(function (h) {
+      var li = document.createElement('li'); li.className = 'h-item';
+
+      var main = document.createElement('button');
+      main.type = 'button'; main.className = 'h-main';
+      main.setAttribute('aria-label', '复制 ' + h.hex.toUpperCase() +
+        (h.source === 'screen' ? '，来源 屏幕取色' : '，坐标 ' + h.x + ', ' + h.y));
+      var chip = document.createElement('span'); chip.className = 'h-chip checker';
+      var chipFill = document.createElement('span'); chipFill.className = 'h-chip-fill';
+      chipFill.style.background = rgbaOf(h);
+      chip.appendChild(chipFill);
+      var text = document.createElement('span'); text.className = 'h-text';
+      var hexText = document.createElement('span'); hexText.className = 'h-hex';
+      hexText.textContent = h.hex.toUpperCase();
+      var xyText = document.createElement('span'); xyText.className = 'h-xy';
+      xyText.textContent = historyOrigin(h);
+      text.appendChild(hexText); text.appendChild(xyText);
+      main.appendChild(chip); main.appendChild(text);
+      main.addEventListener('click', function () { copyHex(h.hex, li); });
+
+      var add = document.createElement('button');
+      add.type = 'button'; add.className = 'h-add';
+      add.textContent = '加入';
+      add.setAttribute('aria-label', '把 ' + h.hex.toUpperCase() + ' 加入主色板');
+      add.addEventListener('click', function () { addToPalette(h); });
+
+      li.appendChild(main); li.appendChild(add);
+      histList.appendChild(li);
+    });
+    histCount.textContent = history.length + ' / ' + MAX_HIST;
+    histEmpty.hidden = history.length > 0;
+    histClear.disabled = history.length === 0;
+  }
+
+  /* 去重（hex + alpha）、上限 12、最新在前；full 时沿用原有提示 */
+  function pushHistory(entry) {
+    var key = colorKey(entry);
+    var idx = -1;
+    for (var i = 0; i < history.length; i++) {
+      if (history[i].key === key) { idx = i; break; }
+    }
+    if (idx < 0 && history.length >= MAX_HIST) {
+      showToast('取色记录已满 12 个，先清空');
+      announceLive('取色记录已满，最多 12 个，请先清空');
+      return false;
+    }
+    entry.key = key;
+    if (idx >= 0) history.splice(idx, 1);
+    history.unshift(entry);
+    renderHistory();
+    var first = histList.firstElementChild;
+    if (first) {
+      first.classList.add('is-new');
+      (function (node) {
+        setTimeout(function () { node.classList.remove('is-new'); }, 340);
+      })(first);
+    }
+    return true;
+  }
+
+  function commitPixel(x, y) {
+    var px = pixelAt(x, y);
+    if (!px) return null;
+    var entry = { hex: hexOf(px), r: px.r, g: px.g, b: px.b, a: px.a, x: x, y: y };
+    if (!pushHistory(entry)) return entry;
+    showToast('已取色 ' + entry.hex.toUpperCase());
+    announceLive('已取色 ' + entry.hex.toUpperCase() + '，坐标 ' + x + '，' + y);
+    return entry;
+  }
+
+  /* 屏幕取色：无坐标，来源标记“屏幕取色”，alpha 固定 255 */
+  function commitScreenColor(hexValue) {
+    var c = parseHex(hexValue);
+    if (!c) {
+      showToast('屏幕取色失败，请重试');
+      announceLive('屏幕取色失败');
+      return;
+    }
+    var entry = {
+      hex: c.hex, r: c.r, g: c.g, b: c.b, a: 255,
+      source: 'screen'
+    };
+    if (!pushHistory(entry)) return;
+    showToast('已取色 ' + entry.hex.toUpperCase());
+    announceLive('已取色 ' + entry.hex.toUpperCase() + '（屏幕取色）');
+  }
+
+  function addToPalette(h) {
+    var exists = colors.some(function (c) { return c.hex === h.hex; });
+    if (exists) { showToast('这个颜色已经在主色板里了'); announceLive('这个颜色已经在主色板里'); return; }
+    if (colors.length >= MAX_PALETTE) {
+      showToast('主色板已满（' + MAX_PALETTE + ' 个）');
+      announceLive('主色板已满，最多 ' + MAX_PALETTE + ' 个颜色');
+      return;
+    }
+    var entry = {
+      hex: h.hex, r: h.r, g: h.g, b: h.b, a: h.a,
+      x: h.source === 'screen' ? null : h.x,
+      y: h.source === 'screen' ? null : h.y,
+      manual: true,
+      name: '取色 0' + (manual.length + 1)
+    };
+    if (h.source === 'screen') entry.source = 'screen';
+    manual.push(entry);
+    render();
+    var last = swatchList.lastElementChild;
+    if (last) {
+      last.classList.add('is-new');
+      (function (node) {
+        setTimeout(function () { node.classList.remove('is-new'); }, 420);
+      })(last);
+    }
+    showToast('已加入主色板');
+    announceLive('已把 ' + h.hex.toUpperCase() + ' 加入主色板');
+  }
+
+  /* ---------- 导出主色板：CSS 变量 / Tailwind / JSON（本地 Blob，无请求） ---------- */
+  function isExportEmpty() { return !colors || colors.length === 0; }
+
+  function updateExportState() {
+    var empty = isExportEmpty();
+    var items = [exportCss, exportTw, exportJson];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i]) items[i].disabled = empty;
+    }
+    if (exportBtn) exportBtn.setAttribute('aria-disabled', empty ? 'true' : 'false');
+    if (exportBox && empty && exportBox.open) exportBox.open = false;
+  }
+
+  function exportCssText() {
+    var lines = colors.map(function (c, i) {
+      return '  --prism-' + (i + 1) + ': ' + c.hex.toUpperCase() + ';';
+    });
+    return ':root {\n' + lines.join('\n') + '\n}\n';
+  }
+
+  function exportTailwindText() {
+    var pairs = colors.map(function (c, i) {
+      return (i + 1) + ": '" + c.hex.toUpperCase() + "'";
+    });
+    return 'module.exports = { theme: { extend: { colors: { prism: { ' +
+      pairs.join(', ') + ' } } } } }\n';
+  }
+
+  function exportJsonText() {
+    var palette = colors.map(function (c) {
+      var item = { name: c.name, hex: c.hex.toUpperCase() };
+      if (c.manual) item.manual = true;
+      return item;
+    });
+    return JSON.stringify({ palette: palette }, null, 2) + '\n';
+  }
+
+  function downloadText(filename, text, mime) {
+    var blob = new Blob([text], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 0);
+  }
+
+  function runExport(kind) {
+    if (isExportEmpty()) {
+      if (exportBox) exportBox.open = false;
+      showToast('主色板为空，暂时不能导出');
+      announceLive('主色板为空，暂时不能导出');
+      return;
+    }
+    var file, text, mime, label;
+    if (kind === 'css') {
+      file = 'prism-palette.css'; text = exportCssText();
+      mime = 'text/css;charset=utf-8'; label = 'CSS 变量';
+    } else if (kind === 'tailwind') {
+      file = 'prism-palette.tailwind.js'; text = exportTailwindText();
+      mime = 'text/javascript;charset=utf-8'; label = 'Tailwind';
+    } else {
+      file = 'prism-palette.json'; text = exportJsonText();
+      mime = 'application/json;charset=utf-8'; label = 'JSON';
+    }
+    downloadText(file, text, mime);
+    if (exportBox) exportBox.open = false;
+    if (exportBtn) exportBtn.focus();
+    showToast('已导出 ' + file);
+    announceLive('已导出 ' + label + '：' + file);
+  }
+
+  function setupExport() {
+    exportBox = el('prExport'); exportBtn = el('prExportBtn');
+    exportCss = el('prExportCss'); exportTw = el('prExportTailwind'); exportJson = el('prExportJson');
+    updateExportState();
+
+    /* 色板为空时阻止展开，并给出原因 */
+    exportBtn.addEventListener('click', function (e) {
+      if (isExportEmpty()) {
+        e.preventDefault();
+        showToast('主色板为空，暂时不能导出');
+        announceLive('主色板为空，暂时不能导出');
+      }
+    });
+    exportBox.addEventListener('toggle', function () {
+      exportBtn.setAttribute('aria-expanded', exportBox.open ? 'true' : 'false');
+      if (exportBox.open && isExportEmpty()) exportBox.open = false;
+    });
+    /* 每个菜单项只导出一次，点完关闭菜单，避免重复触发 */
+    exportCss.addEventListener('click', function () { runExport('css'); });
+    exportTw.addEventListener('click', function () { runExport('tailwind'); });
+    exportJson.addEventListener('click', function () { runExport('json'); });
+
+    exportBox.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && exportBox.open) {
+        e.preventDefault();
+        exportBox.open = false;
+        exportBtn.focus();
+      }
+    });
+    document.addEventListener('pointerdown', function (e) {
+      if (!exportBox.open) return;
+      if (exportBox.contains(e.target)) return;
+      exportBox.open = false;
+    });
+  }
+
+  /* ---------- 屏幕取色：能力 / 安全上下文检测 + 用户手势内调用 EyeDropper ---------- */
+  function screenPickCancelled(err) {
+    if (!err) return false;
+    if (err.name === 'AbortError') return true;
+    if (typeof DOMException !== 'undefined' && err instanceof DOMException) return true;
+    return false;
+  }
+
+  function onScreenPickError(err) {
+    if (screenPickCancelled(err)) return;
+    showToast('屏幕取色失败，请重试');
+    announceLive('屏幕取色失败');
+  }
+
+  function setupScreenPicker() {
+    screenPick = el('prScreenPick'); screenNote = el('prScreenNote');
+    var secure = window.isSecureContext !== false;
+    var hasEyeDropper = ('EyeDropper' in window) && typeof window.EyeDropper === 'function';
+
+    if (!secure) {
+      /* 非 HTTPS：按钮保留可点，点击只提示，不调用 API（保持 aria-describedby 说明） */
+      screenMode = 'insecure';
+      screenNote.textContent = '屏幕取色需要 HTTPS，请先使用图片取色';
+      screenNote.hidden = false;
+    } else if (!hasEyeDropper) {
+      /* 浏览器不支持：禁用并说明 */
+      screenMode = 'unsupported';
+      screenPick.disabled = true;
+      screenNote.textContent = '当前浏览器不支持屏幕取色，可用图片取色';
+      screenNote.hidden = false;
+    } else {
+      screenMode = 'ok';
+    }
+
+    screenPick.addEventListener('click', function () {
+      if (screenMode === 'insecure') {
+        showToast('屏幕取色需要 HTTPS，请先使用图片取色');
+        announceLive('屏幕取色需要 HTTPS，请先使用图片取色');
+        return;
+      }
+      if (screenMode !== 'ok' || screenPick.disabled) return;
+      var openPromise;
+      try {
+        var picker = new window.EyeDropper();
+        openPromise = picker.open();
+      } catch (err) {
+        onScreenPickError(err);
+        return;
+      }
+      Promise.resolve(openPromise).then(function (result) {
+        commitScreenColor(result && result.sRGBHex);
+      }, onScreenPickError);
+    });
+  }
+
+  /* ---------- 放大镜 ---------- */
+  function setLoupeOn(on) {
+    loupeOn = !!on;
+    loupe.classList.toggle('is-on', loupeOn);
+  }
+
+  function ensureLoupeCanvas() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var size = GRID * CELL;
+    var px = Math.round(size * dpr);
+    if (loupeCanvas.width !== px) {
+      loupeCanvas.width = px;
+      loupeCanvas.height = px;
+    }
+    loupeCanvas.style.width = size + 'px';
+    loupeCanvas.style.height = size + 'px';
+    return size;
+  }
+
+  function paintChecker(g, w, h, cell) {
+    var row = 0;
+    for (var y = 0; y < h; y += cell, row++) {
+      var col = 0;
+      for (var x = 0; x < w; x += cell, col++) {
+        g.fillStyle = ((row + col) % 2 === 0) ? '#EDF1F7' : '#CFD8E4';
+        g.fillRect(x, y, cell, cell);
+      }
+    }
+  }
+
+  function drawLoupe(x, y) {
+    if (!pixels) return;
+    if (!lupeBuf) {
+      lupeBuf = document.createElement('canvas');
+      lupeBuf.width = GRID; lupeBuf.height = GRID;
+      lupeBufCtx = lupeBuf.getContext('2d', { willReadFrequently: true });
+    }
+    var img = lupeBufCtx.createImageData(GRID, GRID);
+    var d = img.data, half = (GRID - 1) / 2;
+    for (var dy = 0; dy < GRID; dy++) {
+      var sy = clampNum(y + dy - half, 0, srcH - 1);
+      for (var dx = 0; dx < GRID; dx++) {
+        var sx = clampNum(x + dx - half, 0, srcW - 1);
+        var si = (sy * srcW + sx) * 4, di = (dy * GRID + dx) * 4;
+        d[di] = pixels[si]; d[di + 1] = pixels[si + 1];
+        d[di + 2] = pixels[si + 2]; d[di + 3] = pixels[si + 3];
+      }
+    }
+    lupeBufCtx.putImageData(img, 0, 0);
+
+    ensureLoupeCanvas();
+    var L = loupeCanvas.width;
+    loupeCtx.setTransform(1, 0, 0, 1, 0, 0);
+    loupeCtx.clearRect(0, 0, L, L);
+    paintChecker(loupeCtx, L, L, Math.max(3, Math.round(L / GRID / 2)));
+    loupeCtx.imageSmoothingEnabled = false;
+    loupeCtx.drawImage(lupeBuf, 0, 0, L, L);
+
+    var cell = L / GRID, cx = cell * half, cy = cell * half, unit = Math.max(1, L / 117);
+    /* 中心像素框（黑描边 + 白内线，深浅底都看得见） */
+    loupeCtx.lineWidth = unit;
+    loupeCtx.strokeStyle = 'rgba(15,23,42,.9)';
+    loupeCtx.strokeRect(cx + unit * 0.5, cy + unit * 0.5, cell - unit, cell - unit);
+    loupeCtx.strokeStyle = 'rgba(255,255,255,.95)';
+    loupeCtx.strokeRect(cx + unit * 1.8, cy + unit * 1.8, cell - unit * 3.6, cell - unit * 3.6);
+    /* 十字准线：只画在中心像素之外，不遮挡读数 */
+    var midX = cx + cell / 2, midY = cy + cell / 2;
+    loupeCtx.strokeStyle = 'rgba(255,255,255,.85)';
+    loupeCtx.lineWidth = Math.max(1, unit * 0.8);
+    loupeCtx.beginPath();
+    loupeCtx.moveTo(0, midY); loupeCtx.lineTo(cx - unit * 2, midY);
+    loupeCtx.moveTo(cx + cell + unit * 2, midY); loupeCtx.lineTo(L, midY);
+    loupeCtx.moveTo(midX, 0); loupeCtx.lineTo(midX, cy - unit * 2);
+    loupeCtx.moveTo(midX, cy + cell + unit * 2); loupeCtx.lineTo(midX, L);
+    loupeCtx.stroke();
+  }
+
+  function positionLoupe(clientX, clientY, mode) {
+    var rect = loupe.getBoundingClientRect();
+    var w = rect.width || 260, h = rect.height || 150;
+    var gap = 18, pad = 8;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var left, top;
+    if (mode === 'mouse') {
+      left = clientX + gap;
+      top = clientY - h / 2;
+      if (left + w > vw - pad) left = clientX - w - gap;
+    } else {
+      /* 触摸/键盘：放在光标（手指）上方，避免被遮住 */
+      left = clientX - w / 2;
+      top = clientY - h - 26;
+      if (top < pad) top = clientY + gap;
+    }
+    left = clampNum(left, pad, Math.max(pad, vw - w - pad));
+    top = clampNum(top, pad, Math.max(pad, vh - h - pad));
+    loupe.style.left = Math.round(left) + 'px';
+    loupe.style.top = Math.round(top) + 'px';
+  }
+
+  function updateLoupe(x, y, clientX, clientY, mode, reposition) {
+    var px = pixelAt(x, y);
+    if (!px) return;
+    cursor = { x: x, y: y };
+    cursorReady = true;
+    drawLoupe(x, y);
+    var hx = hexOf(px).toUpperCase();
+    loupeHex.textContent = hx;
+    loupeRgb.textContent = 'R ' + px.r + ' · G ' + px.g + ' · B ' + px.b;
+    loupeAlpha.textContent = px.a >= 255
+      ? 'A 255 · 不透明'
+      : 'A ' + px.a + ' · ' + Math.round(px.a / 2.55) + '% 不透明';
+    loupeXy.textContent = '(' + x + ', ' + y + ')';
+    loupeFill.style.background = rgbaOf(px);
+    if (reposition) positionLoupe(clientX, clientY, mode || 'touch');
+    setLoupeOn(true);
+  }
+
+  /* ---------- 指针 / 触摸 ---------- */
+  function onPointerMove(e) {
+    if (!pickEnabled || !pixels) return;
+    if (e.pointerType === 'touch' && !dragging) return;
+    var p = eventPoint(e, e.pointerType === 'touch');
+    if (!p) { setLoupeOn(false); return; }
+    updateLoupe(p.x, p.y, e.clientX, e.clientY, e.pointerType === 'mouse' ? 'mouse' : 'touch', true);
+  }
+
+  function onPointerDown(e) {
+    if (!pickEnabled || !pixels) return;
+    var p = eventPoint(e, e.pointerType !== 'mouse');
+    if (!p) return;
+    dragging = true;
+    try { frame.setPointerCapture(e.pointerId); } catch (err) {}
+    updateLoupe(p.x, p.y, e.clientX, e.clientY, e.pointerType === 'mouse' ? 'mouse' : 'touch', true);
+  }
+
+  function onPointerUp(e) {
+    if (!pickEnabled || !pixels) return;
+    var wasDragging = dragging;
+    dragging = false;
+    if (!wasDragging) return;
+    var p = eventPoint(e, true);
+    if (!p) return;
+    updateLoupe(p.x, p.y, e.clientX, e.clientY, e.pointerType === 'mouse' ? 'mouse' : 'touch', false);
+    commitPixel(p.x, p.y);
+    if (e.pointerType === 'touch') setTimeout(function () { setLoupeOn(false); }, 260);
+  }
+
+  /* ---------- 键盘 ---------- */
+  function onKeyDown(e) {
+    if (!pickEnabled || !pixels) return;
+    var step = e.shiftKey ? 10 : 1;
+    var dx = 0, dy = 0, key = e.key;
+
+    if (key === 'ArrowLeft') dx = -step;
+    else if (key === 'ArrowRight') dx = step;
+    else if (key === 'ArrowUp') dy = -step;
+    else if (key === 'ArrowDown') dy = step;
+    else if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+      e.preventDefault();
+      var bx = frame.getBoundingClientRect();
+      var cp0 = toCssPoint(cursor.x, cursor.y);
+      updateLoupe(cursor.x, cursor.y, bx.left + cp0.cx, bx.top + cp0.cy, 'key', true);
+      commitPixel(cursor.x, cursor.y);
+      return;
+    } else if (key === 'Escape' || key === 'Esc') {
+      if (!loupeOn) return;
+      e.preventDefault();
+      setLoupeOn(false);
+      announceLive('放大镜已关闭');
+      return;
+    } else {
+      return;
+    }
+
+    e.preventDefault();
+    if (!cursorReady) { cursor = { x: Math.floor(srcW / 2), y: Math.floor(srcH / 2) }; cursorReady = true; }
+    var nx = clampNum(cursor.x + dx, 0, srcW - 1);
+    var ny = clampNum(cursor.y + dy, 0, srcH - 1);
+    cursor = { x: nx, y: ny };
+    var box = frame.getBoundingClientRect();
+    var cp = toCssPoint(nx, ny);
+    updateLoupe(nx, ny, box.left + cp.cx, box.top + cp.cy, 'key', true);
+    announceCoord(nx, ny);
+  }
+
+  /* ---------- init ---------- */
+  function init() {
+    frame = el('prFrame'); canvas = el('prCanvas'); ctx = canvas.getContext('2d');
+    badge = el('prBadge'); tip = el('prTip'); live = el('prLive'); coordLive = el('prCoordLive');
+    notice = el('prNotice'); swatchList = el('prSwatches'); fileInput = el('prFile');
+    grabBtn = el('prGrab'); histList = el('prHistory'); histEmpty = el('prHistEmpty');
+    histCount = el('prHistCount'); histClear = el('prHistClear'); toastEl = el('prToast');
+    loupe = el('prLoupe'); loupeCanvas = el('prLoupeCanvas'); loupeCtx = loupeCanvas.getContext('2d');
+    loupeHex = el('prLoupeHex'); loupeRgb = el('prLoupeRGB'); loupeAlpha = el('prLoupeAlpha');
+    loupeXy = el('prLoupeXY'); loupeFill = el('prLoupeFill');
+
+    setupExport();
+    setupScreenPicker();
+    renderHistory();
+
+    el('prPick').addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', function () {
+      var file = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (file) loadFile(file);
+    });
+
+    grabBtn.addEventListener('click', function () {
+      if (!pickEnabled || !pixels) return;
+      var box = frame.getBoundingClientRect();
+      var cp = toCssPoint(cursor.x, cursor.y);
+      updateLoupe(cursor.x, cursor.y, box.left + cp.cx, box.top + cp.cy, 'key', true);
+      commitPixel(cursor.x, cursor.y);
+    });
+
+    histClear.addEventListener('click', function () {
+      if (!history.length) return;
+      history = [];
+      renderHistory();
+      showToast('已清空取色记录');
+      announceLive('已清空取色记录');
+    });
+
+    frame.addEventListener('pointermove', onPointerMove);
+    frame.addEventListener('pointerdown', onPointerDown);
+    frame.addEventListener('pointerup', onPointerUp);
+    frame.addEventListener('pointercancel', function () {
+      dragging = false;
+      setLoupeOn(false);
+    });
+    frame.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'mouse' && !dragging) setLoupeOn(false);
+    });
+    frame.addEventListener('keydown', onKeyDown);
+
+    /* 页面滚动时放大镜的位置就失效了，收起比留着错位好 */
+    window.addEventListener('scroll', function () {
+      if (loupeOn && !dragging) setLoupeOn(false);
+    }, { passive: true });
+
+    window.addEventListener('resize', function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        setLoupeOn(false);
+        if (!srcCanvas) { sizeCanvas(); return; }
+        repaint();
+      }, 160);
+    });
+
+    loadSample();
+  }
+
+  init();
+})();
+</script>
+  <script src="/projects/nimbus-nav.js" defer></script>
+</body>
+</html>

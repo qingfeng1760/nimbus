@@ -1,0 +1,14 @@
+[Unit]
+Description=Nimbus cleanup (expired sessions & old audit logs)
+After=postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+User=nimbus
+Group=nimbus
+WorkingDirectory=/srv/nimbus/current
+EnvironmentFile=/srv/nimbus/.env
+ExecStart=/usr/bin/node scripts/cleanup.mjs
+PrivateTmp=true
+NoNewPrivileges=true

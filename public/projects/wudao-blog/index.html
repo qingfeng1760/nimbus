@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>雾岛博客 · Nimbus 作品</title>
+<meta name="description" content="极简静态博客主题，为长文阅读让路。">
+<!-- canonical 使用规范地址 /projects/wudao-blog/；旧 /index.html 会 301 到这里 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nimbus">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="雾岛博客 · Nimbus 作品">
+<meta property="og:description" content="极简静态博客主题，为长文阅读让路。">
+<meta property="og:url" content="https://nimbus.icu/projects/wudao-blog/">
+<meta property="og:image" content="https://nimbus.icu/og/project-wudao-blog.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="雾岛博客 · Nimbus 作品">
+<meta name="twitter:description" content="极简静态博客主题，为长文阅读让路。">
+<meta name="twitter:image" content="https://nimbus.icu/og/project-wudao-blog.png">
+<link rel="canonical" href="https://nimbus.icu/projects/wudao-blog/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"雾岛博客","description":"极简静态博客主题，为长文阅读让路。","url":"https://nimbus.icu/projects/wudao-blog/","image":"https://nimbus.icu/og/project-wudao-blog.png"}</script>
+<!--
+  背景：极简静态博客主题，为长文阅读让路。
+  页面：站点名 / 文章列表（4 篇，首篇默认展开） / 页脚
+  交互：点击文章标题展开或收起正文（原生 details/summary，键盘可用）
+  不做：多页路由、分页、搜索、评论、RSS
+-->
+<script>
+/* 主题冷启动：读主站 cookie，没有则跟随系统，避免先浅后深闪一下 */
+(function(){try{
+  var m=document.cookie.match(/(?:^|;\s*)theme=(light|dark)/), d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches
+  var t=m?m[1]:(d?'dark':'light'), r=document.documentElement
+  r.dataset.theme=t; r.style.colorScheme=t
+}catch(e){}})()
+</script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#F6FAFF; --surface:#FFFFFF; --surface-2:#F0F5FC;
+  --text:#0F172A; --muted:#64748B; --border:#E2E8F0;
+  --brand:#2563EB; --brand-text:#1D4ED8; --brand-soft:#EFF6FF;
+  --shadow-card:0 1px 2px rgba(15,23,42,.04), 0 22px 48px -28px rgba(15,23,42,.22);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
+  --font-serif:Georgia,"Times New Roman","Noto Serif CJK SC","Songti SC",STSong,SimSun,serif;
+  --radius-md:16px; --radius-lg:22px;
+}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#171A1F; --surface:#1E222A; --surface-2:#262B34;
+  --text:#F5F7FA; --muted:#A6B0BE; --border:#2E343E;
+  --brand:#2563EB; --brand-text:#7CB0FF; --brand-soft:#1B2638;
+  --shadow-card:0 4px 18px -10px rgba(0,0,0,.5);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:var(--font); font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,p{margin:0}
+a{color:inherit}
+::selection{background:var(--brand-soft); color:var(--brand-text)}
+:focus-visible{outline:2px solid var(--brand-text); outline-offset:2px; border-radius:10px}
+.wrap{max-width:960px; margin:0 auto; padding:24px 16px 56px}
+.bar{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:28px}
+.back{
+  display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px;
+  border-radius:var(--radius-md); background:var(--brand-soft); color:var(--text);
+  text-decoration:none; font-size:14px; font-weight:500;
+}
+.back:hover{color:var(--brand-text)}
+.note{font-size:14px; color:var(--muted)}
+.head{margin-bottom:24px}
+h1{font-size:28px; line-height:1.2; letter-spacing:-.01em; margin-bottom:8px}
+.lead{color:var(--muted); max-width:52ch}
+.tags{display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 0; padding:0; list-style:none}
+.tag{display:inline-block; padding:5px 9px; border-radius:8px; background:var(--brand-soft); color:var(--brand-text); font-size:12px; line-height:1; font-weight:500}
+.stage{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--shadow-card); overflow:hidden}
+.foot{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:28px; color:var(--muted); font-size:13px}
+.foot code{font-size:11.5px; letter-spacing:-.01em}
+
+/* 站点头 */
+.mast{display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding:26px 26px 20px; border-bottom:1px solid var(--border)}
+.kicker{font-size:10.5px; letter-spacing:.16em; color:var(--muted); margin-bottom:8px}
+.name{font-family:var(--font-serif); font-size:27px; font-weight:600; letter-spacing:.06em; line-height:1.1}
+.desc{font-size:13px; color:var(--muted); line-height:1.6; text-align:right; max-width:22ch}
+
+/* 文章列表 */
+.list{padding:0 26px}
+.post{border-bottom:1px solid var(--border)}
+.post:last-child{border-bottom:0}
+.post summary{
+  display:grid; grid-template-columns:1fr auto; column-gap:12px; row-gap:4px;
+  padding:20px 0; list-style:none; cursor:pointer;
+}
+.post summary::-webkit-details-marker{display:none}
+.post summary:hover .ttl{color:var(--brand-text)}
+.ttl{grid-column:1; grid-row:1; font-family:var(--font-serif); font-size:20px; font-weight:600; line-height:1.4; letter-spacing:.01em; transition:color .18s}
+.date{grid-column:1; grid-row:2; font-size:12px; color:var(--muted); letter-spacing:.02em; font-variant-numeric:tabular-nums}
+.sum{grid-column:1; grid-row:3; margin-top:3px; font-size:14px; color:var(--muted); line-height:1.65; max-width:60ch}
+.plus{grid-column:2; grid-row:1 / span 2; align-self:start; justify-self:end; position:relative; width:24px; height:24px; margin-top:5px; border-radius:8px; color:var(--muted); transition:background .18s}
+.post summary:hover .plus{background:var(--surface-2)}
+.plus::before,.plus::after{content:""; position:absolute; left:7px; top:11.5px; width:10px; height:1.5px; border-radius:2px; background:currentColor}
+.plus::after{transform:rotate(90deg); transition:transform .2s,opacity .2s}
+.post[open] .plus::after{transform:rotate(0); opacity:0}
+
+/* 正文：18px / 1.8 / 68ch */
+.body{padding:0 0 24px; max-width:68ch; font-size:18px; line-height:1.8}
+.body p{margin-bottom:14px}
+.body p:last-child{margin-bottom:0}
+.body blockquote{margin:18px 0; padding:2px 0 2px 18px; border-left:2px solid var(--brand); color:var(--muted); font-family:var(--font-serif); font-size:18px}
+
+/* 留言板 */
+[hidden]{display:none!important}
+.sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0}
+.guest{border-top:1px solid var(--border); padding:24px 26px 28px}
+.guest-head{margin-bottom:16px}
+.guest .kicker{margin-bottom:6px}
+.guest-title{margin:0 0 6px; font-family:var(--font-serif); font-size:19px; font-weight:600; letter-spacing:.06em; line-height:1.3}
+.guest-hint{font-size:12.5px; line-height:1.7; color:var(--muted)}
+.compose{margin:0 0 4px}
+.compose textarea{
+  display:block; width:100%; min-height:108px; resize:vertical; padding:12px 14px;
+  border:1px solid var(--border); border-radius:14px; background:var(--bg); color:var(--text);
+  font-family:var(--font); font-size:15px; line-height:1.7;
+}
+.compose textarea::placeholder{color:var(--muted)}
+.compose textarea:focus-visible{outline:2px solid var(--brand-text); outline-offset:2px; border-color:transparent}
+.compose-foot{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:10px}
+.count{font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums}
+.count[data-warn="1"]{color:#B45309}
+[data-theme="dark"] .count[data-warn="1"]{color:#FBBF24}
+.send{
+  min-height:44px; padding:0 18px; border:0; border-radius:14px;
+  background:var(--brand); color:#fff; font:inherit; font-size:14px; font-weight:500;
+  cursor:pointer; transition:opacity .18s, transform .18s;
+}
+.send:hover:not(:disabled){opacity:.9}
+.send:active:not(:disabled){transform:translateY(1px)}
+.send:disabled{opacity:.55; cursor:not-allowed}
+.guest-cta{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:2px 0 4px}
+.cta-note{font-size:13.5px; color:var(--muted)}
+.cta-actions{display:flex; gap:10px; flex-wrap:wrap}
+.cta-login,.cta-register{
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 16px;
+  border-radius:14px; font-size:14px; font-weight:500; text-decoration:none;
+}
+.cta-login{background:var(--brand); color:#fff}
+.cta-register{background:var(--brand-soft); color:var(--brand-text)}
+.cta-login:hover,.cta-register:hover{opacity:.9}
+.status{margin:12px 0 0; font-size:13px; line-height:1.7; color:var(--muted)}
+.status[data-tone="ok"]{color:#15803D}
+[data-theme="dark"] .status[data-tone="ok"]{color:#4ADE80}
+.status[data-tone="error"]{color:#B91C1C}
+[data-theme="dark"] .status[data-tone="error"]{color:#FCA5A5}
+.status .linkish{
+  display:inline-flex; align-items:center; min-height:44px; padding:0 6px;
+  border:0; background:none; color:var(--brand-text); font:inherit;
+  text-decoration:underline; text-underline-offset:2px; cursor:pointer;
+}
+.loading{display:grid; gap:10px; padding:16px 0 4px; border-top:1px solid var(--border)}
+.skel{
+  display:block; height:10px; border-radius:6px;
+  background:linear-gradient(90deg, var(--surface-2) 25%, var(--border) 37%, var(--surface-2) 63%);
+  background-size:400% 100%; animation:skel 1.4s ease infinite;
+}
+.skel.w1{width:58%}
+.skel.w2{width:88%}
+@keyframes skel{0%{background-position:100% 0}100%{background-position:0 0}}
+.msgs{list-style:none; margin:0; padding:0; border-top:1px solid var(--border)}
+.msgs:empty{border-top:0}
+.msg{padding:14px 0; border-bottom:1px solid var(--border)}
+.msg-head{display:flex; align-items:baseline; gap:8px; margin-bottom:4px; flex-wrap:wrap}
+.msg-who{font-size:13px; font-weight:600; letter-spacing:.02em; overflow-wrap:anywhere; min-width:0; max-width:100%}
+.msg-mine{font-size:10.5px; line-height:1; padding:3px 6px; border-radius:6px; background:var(--brand-soft); color:var(--brand-text); font-weight:500}
+.msg-time{font-size:11.5px; color:var(--muted); margin-left:auto; font-variant-numeric:tabular-nums}
+.msg-body{font-size:14.5px; line-height:1.75; white-space:pre-wrap; overflow-wrap:anywhere}
+.empty{padding:18px 0 6px; border-top:1px solid var(--border); font-size:13.5px; color:var(--muted)}
+.more-wrap{display:flex; justify-content:center; padding-top:14px}
+.more{
+  min-height:44px; padding:0 18px; border-radius:14px; border:1px solid var(--border);
+  background:transparent; color:var(--muted); font:inherit; font-size:13.5px; cursor:pointer;
+}
+.more:hover:not(:disabled){color:var(--text); background:var(--surface-2)}
+.more:disabled{opacity:.6; cursor:not-allowed}
+@media (max-width:640px){
+  .wrap{padding:16px 12px 44px}
+  .mast{padding:20px 18px 16px}
+  .desc{display:none}
+  .list{padding:0 18px}
+  .ttl{font-size:18.5px}
+  .body{font-size:18px}
+  .post summary{padding:18px 0}
+  .guest{padding:20px 18px 22px}
+  .compose textarea{font-size:16px}
+  .guest-cta{flex-direction:column; align-items:flex-start}
+  .cta-actions{width:100%}
+  .cta-login,.cta-register{flex:1 1 0; min-width:0}
+  .msg-body{font-size:14px}
+}
+@media (prefers-reduced-motion: reduce){
+  .skel{animation:none; background:var(--surface-2)}
+  .send,.plus{transition:none}
+  .plus::after{transition:none}
+}
+</style>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+</head>
+<body>
+<main class="wrap">
+  <header class="bar">
+    <a class="back" href="/works" data-nimbus-back>← 返回作品集</a>
+    <span class="note">Nimbus · 作品</span>
+  </header>
+
+  <header class="head">
+    <h1>雾岛博客</h1>
+    <p class="lead">极简静态博客主题，为长文阅读让路。</p>
+    <ul class="tags"><li class="tag">网站</li><li class="tag">设计</li></ul>
+  </header>
+
+  <section class="stage" aria-label="雾岛博客">
+    <div class="mast">
+      <div>
+        <p class="kicker">WUDAO · 个人志</p>
+        <p class="name">雾岛</p>
+      </div>
+      <p class="desc">在雾里写字，等风来读。</p>
+    </div>
+
+    <div class="list">
+      <details class="post" open>
+        <summary>
+          <span class="ttl">把网站做成一本安静的杂志</span>
+          <span class="date">2026-11-18 · 6 分钟</span>
+          <span class="sum">页面不需要很多动词。留白、节奏和一行好读的字，已经足够。</span>
+          <span class="plus" aria-hidden="true"></span>
+        </summary>
+        <div class="body">
+          <p>好的阅读体验往往不是加出来的。把行宽收到 68ch，把字号放到 18px，把行高留给呼吸，文字就会自己安静下来。</p>
+          <p>这篇站点只做三件事：给文章一个干净的容器，给标题足够的空气，给读者一个不被打断的理由。没有侧边栏，没有推荐位，也没有在读到一半时弹出来的订阅框。</p>
+          <blockquote>少一点颜色，多一点留白。</blockquote>
+          <p>如果需要翻页、搜索或评论，等它真的被需要时再加。现在，先让每一篇文章被读完。</p>
+        </div>
+      </details>
+
+      <details class="post">
+        <summary>
+          <span class="ttl">一行 CSS 的呼吸感</span>
+          <span class="date">2026-11-02 · 3 分钟</span>
+          <span class="sum">让元素在两秒里慢慢起伏，然后把选择权还给用户。</span>
+          <span class="plus" aria-hidden="true"></span>
+        </summary>
+        <div class="body">
+          <p>呼吸感其实只需要一个很慢的循环，和一点点透明度的变化。幅度越小，越不容易打扰阅读；周期越长，越像背景而不是动效。</p>
+          <p>系统打开"减少动态效果"时，我们把它整个停下。动效要让位于阅读，这一条不讨论。</p>
+        </div>
+      </details>
+
+      <details class="post">
+        <summary>
+          <span class="ttl">圆角的脾气</span>
+          <span class="date">2026-10-19 · 4 分钟</span>
+          <span class="sum">16 是按钮，22 是卡片，8 是标签；多一档都会显得没主意。</span>
+          <span class="plus" aria-hidden="true"></span>
+        </summary>
+        <div class="body">
+          <p>圆角不是越大越好。按钮用 16，卡片用 22，小标签用 8 或者全圆，一套页面里只留这三档。</p>
+          <p>当所有容器都变得圆滚滚，层级也就消失了。克制一点，形状才会说话。</p>
+        </div>
+      </details>
+
+      <details class="post">
+        <summary>
+          <span class="ttl">慢一点，才看得见雾</span>
+          <span class="date">2026-10-03 · 5 分钟</span>
+          <span class="sum">把滑动停下来的那一秒，留给内容。</span>
+          <span class="plus" aria-hidden="true"></span>
+        </summary>
+        <div class="body">
+          <p>很多页面急着让人往下滑：动效、浮层、角标一起上。可真正被记住的，常常是停下来的那一秒。</p>
+          <p>我们删掉了首屏的轮播和弹窗，只留下站点名、文章列表和正文。剩下的，交给阅读。</p>
+        </div>
+      </details>
+    </div>
+
+    <section class="guest" aria-labelledby="guest-title">
+      <div class="guest-head">
+        <p class="kicker">GUESTBOOK · 留言</p>
+        <h2 class="guest-title" id="guest-title">留言板</h2>
+        <p class="guest-hint">留言会经过审核，请勿发布广告或联系方式。</p>
+      </div>
+
+      <div class="compose" id="compose" hidden>
+        <label class="sr-only" for="guest-body">留言内容</label>
+        <textarea id="guest-body" maxlength="500" rows="4" placeholder="写点什么，留给雾岛……" aria-describedby="guest-count"></textarea>
+        <div class="compose-foot">
+          <span class="count" id="guest-count" aria-live="polite">0 / 500</span>
+          <button type="button" class="send" id="guest-send">发送留言</button>
+        </div>
+      </div>
+
+      <div class="guest-cta" id="guest-cta" hidden>
+        <p class="cta-note">登录后即可留言。</p>
+        <div class="cta-actions">
+          <a class="cta-login" id="guest-login" href="/login?next=%2Fprojects%2Fwudao-blog%2F">登录后留言</a>
+          <a class="cta-register" id="guest-register" href="/login?next=%2Fprojects%2Fwudao-blog%2F&amp;mode=register">注册账号</a>
+        </div>
+      </div>
+
+      <p class="status" id="guest-status" role="status" aria-live="polite" hidden></p>
+
+      <div class="loading" id="guest-loading" role="status">
+        <span class="sr-only">留言加载中…</span>
+        <span class="skel w1"></span>
+        <span class="skel w2"></span>
+        <span class="skel w1"></span>
+      </div>
+
+      <ul class="msgs" id="guest-list" aria-label="留言列表" aria-busy="true"></ul>
+
+      <p class="empty" id="guest-empty" hidden>还没有留言，来做第一个。</p>
+
+      <div class="more-wrap">
+        <button type="button" class="more" id="guest-more" hidden>加载更多</button>
+      </div>
+    </section>
+  </section>
+
+  <footer class="foot">
+    <span>Nimbus · 作品</span>
+    <code>/projects/wudao-blog/</code>
+  </footer>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  var API = '/api/wudao/messages';
+  var PAGE = 30;
+  var LOGIN = '/login?next=%2Fprojects%2Fwudao-blog%2F';
+  var SEND_TEXT = '发送留言';
+
+  var el = {
+    list: document.getElementById('guest-list'),
+    empty: document.getElementById('guest-empty'),
+    more: document.getElementById('guest-more'),
+    loading: document.getElementById('guest-loading'),
+    compose: document.getElementById('compose'),
+    cta: document.getElementById('guest-cta'),
+    ta: document.getElementById('guest-body'),
+    count: document.getElementById('guest-count'),
+    send: document.getElementById('guest-send'),
+    status: document.getElementById('guest-status')
+  };
+  if (!el.list || !el.send || !el.ta || !el.status) return;
+
+  var items = [];
+  var seen = Object.create(null);
+  var loadedOnce = false;
+  var busy = false;
+  var noMore = false;
+  var hadError = false;
+  var loadStatus = false;
+  var sending = false;
+  var coolLeft = 0;
+  var coolTimer = 0;
+
+  function hasAuthCookie() {
+    try { return /(?:^|;\s*)nimbus_auth=1(?:;|$)/.test(document.cookie); }
+    catch (err) { return false; }
+  }
+
+  function setStatus(text, tone, action) {
+    var box = el.status;
+    box.textContent = '';
+    box.removeAttribute('data-tone');
+    if (!text) { box.hidden = true; return; }
+    box.hidden = false;
+    if (tone) box.setAttribute('data-tone', tone);
+    box.appendChild(document.createTextNode(text));
+    if (!action) return;
+    box.appendChild(document.createTextNode(' '));
+    var link;
+    if (action.href) {
+      link = document.createElement('a');
+      link.href = action.href;
+    } else {
+      link = document.createElement('button');
+      link.type = 'button';
+      link.addEventListener('click', action.onClick);
+    }
+    link.className = 'linkish';
+    link.textContent = action.label;
+    box.appendChild(link);
+  }
+
+  function fmtTime(value) {
+    if (!value) return '';
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return '';
+    var diff = (Date.now() - d.getTime()) / 1000;
+    if (diff >= 0 && diff < 60) return '刚刚';
+    if (diff >= 60 && diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
+    if (diff >= 3600 && diff < 86400) return Math.floor(diff / 3600) + ' 小时前';
+    if (diff >= 86400 && diff < 604800) return Math.floor(diff / 86400) + ' 天前';
+    try {
+      return d.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch (err) {
+      return String(value).replace('T', ' ').slice(0, 16);
+    }
+  }
+
+  function renderItem(item) {
+    var li = document.createElement('li');
+    li.className = 'msg';
+
+    var head = document.createElement('div');
+    head.className = 'msg-head';
+
+    var who = document.createElement('span');
+    who.className = 'msg-who';
+    who.textContent = item.author;
+    head.appendChild(who);
+
+    if (item.mine) {
+      var badge = document.createElement('span');
+      badge.className = 'msg-mine';
+      badge.textContent = '我';
+      badge.title = '我发的留言';
+      head.appendChild(badge);
+    }
+
+    var time = document.createElement('time');
+    time.className = 'msg-time';
+    if (item.createdAt) time.setAttribute('datetime', item.createdAt);
+    time.textContent = fmtTime(item.createdAt);
+    head.appendChild(time);
+
+    var body = document.createElement('p');
+    body.className = 'msg-body';
+    body.textContent = item.body;
+
+    li.appendChild(head);
+    li.appendChild(body);
+    return li;
+  }
+
+  function normalize(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (raw.id === undefined || raw.id === null || raw.id === '') return null;
+    var key = String(raw.id);
+    if (seen[key]) return null;
+    seen[key] = true;
+    return {
+      id: raw.id,
+      body: typeof raw.body === 'string' ? raw.body : '',
+      author: typeof raw.author === 'string' && raw.author ? raw.author : '匿名读者',
+      mine: raw.mine === true,
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : ''
+    };
+  }
+
+  function cursor() {
+    var min = null;
+    for (var i = 0; i < items.length; i++) {
+      var n = Number(items[i].id);
+      if (!isFinite(n)) continue;
+      if (min === null || n < min) min = n;
+    }
+    return min;
+  }
+
+  function syncEmpty() {
+    var show = loadedOnce && !busy && !hadError && items.length === 0;
+    el.empty.hidden = !show;
+  }
+
+  function syncMore() {
+    el.more.hidden = noMore || items.length === 0 || cursor() === null;
+  }
+
+  async function refreshList() {
+    var wait = 0;
+    while (busy && wait < 40) {
+      await new Promise(function (resolve) { setTimeout(resolve, 80); });
+      wait += 1;
+    }
+    await load(false);
+  }
+
+  async function load(append) {
+    if (busy) return;
+    busy = true;
+    if (!append) hadError = false;
+    if (!append && !loadedOnce) {
+      el.loading.hidden = false;
+    }
+    if (!append) el.list.setAttribute('aria-busy', 'true');
+    el.more.disabled = true;
+    el.more.textContent = '加载中…';
+    var url = API + '?limit=' + PAGE;
+    var before = append ? cursor() : null;
+    if (before !== null) url += '&beforeId=' + encodeURIComponent(before);
+    try {
+      var res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      if (!res.ok) throw new Error('http ' + res.status);
+      var data = await res.json();
+      var batch = data && Array.isArray(data.items) ? data.items : [];
+      if (!append) {
+        el.list.textContent = '';
+        items.length = 0;
+        seen = Object.create(null);
+      }
+      for (var i = 0; i < batch.length; i++) {
+        var item = normalize(batch[i]);
+        if (!item) continue;
+        items.push(item);
+        el.list.appendChild(renderItem(item));
+      }
+      loadedOnce = true;
+      hadError = false;
+      noMore = batch.length < PAGE;
+      if (loadStatus) { loadStatus = false; setStatus(''); }
+    } catch (err) {
+      hadError = true;
+      if (!append) {
+        loadStatus = true;
+        setStatus('留言加载失败，请重试。', 'error', { label: '重试', onClick: function () { load(false); } });
+      } else {
+        setStatus('加载更多失败，请重试。', 'error', { label: '重试', onClick: function () { load(true); } });
+      }
+    } finally {
+      busy = false;
+      el.loading.hidden = true;
+      el.list.setAttribute('aria-busy', 'false');
+      el.more.disabled = false;
+      el.more.textContent = '加载更多';
+      syncMore();
+      syncEmpty();
+    }
+  }
+
+  function countText() {
+    var n = el.ta.value.length;
+    el.count.textContent = n + ' / 500';
+    if (n >= 450) el.count.setAttribute('data-warn', '1');
+    else el.count.removeAttribute('data-warn');
+  }
+
+  function clearCooldown() {
+    if (coolTimer) { clearInterval(coolTimer); coolTimer = 0; }
+    coolLeft = 0;
+  }
+
+  function setSendText(text) { el.send.textContent = text; }
+
+  function startCooldown(sec) {
+    clearCooldown();
+    coolLeft = Math.max(1, Math.min(600, Math.ceil(sec)));
+    el.send.disabled = true;
+    setSendText('请 ' + coolLeft + ' 秒后重试');
+    coolTimer = setInterval(function () {
+      coolLeft -= 1;
+      if (coolLeft <= 0) {
+        clearCooldown();
+        if (!sending) { el.send.disabled = false; setSendText(SEND_TEXT); }
+        return;
+      }
+      setSendText('请 ' + coolLeft + ' 秒后重试');
+    }, 1000);
+  }
+
+  function fieldText(data) {
+    var fields = data && data.error ? data.error.fields : null;
+    if (!fields) return '';
+    var out = [];
+    var i;
+    if (Array.isArray(fields)) {
+      for (i = 0; i < fields.length && out.length < 3; i++) {
+        var f = fields[i];
+        if (typeof f === 'string' && f) out.push(f);
+        else if (f && typeof f === 'object') {
+          var m = f.message || f.msg;
+          if (typeof m === 'string' && m) out.push(m);
+          else if (f.field) out.push(f.field + ' 格式不正确');
+        }
+      }
+    } else if (typeof fields === 'object') {
+      var keys = Object.keys(fields);
+      for (i = 0; i < keys.length && out.length < 3; i++) {
+        var v = fields[keys[i]];
+        var one = Array.isArray(v) ? v[0] : v;
+        if (typeof one === 'string' && one) out.push(one);
+        else if (one && typeof one === 'object' && typeof one.message === 'string') out.push(one.message);
+        else if (v) out.push(keys[i] + ' 格式不正确');
+      }
+    }
+    return out.join('；');
+  }
+
+  function handleError(res, data) {
+    var err = data && data.error && typeof data.error === 'object' ? data.error : {};
+    var code = typeof err.code === 'string' ? err.code : '';
+    if (res.status === 401 || code === 'UNAUTHORIZED') {
+      setStatus('登录状态已过期，请重新登录后再留言。', 'error', { label: '重新登录', href: LOGIN });
+      showGuest();
+      return;
+    }
+    if (res.status === 429 || code === 'RATE_LIMITED') {
+      var after = Number(err.retryAfter);
+      if (!isFinite(after) || after <= 0) after = Number(res.headers.get('retry-after'));
+      if (!isFinite(after) || after <= 0) after = 30;
+      var sec = Math.max(1, Math.ceil(after));
+      setStatus('发送太频繁，请 ' + sec + ' 秒后再试。', 'error');
+      startCooldown(sec);
+      return;
+    }
+    if (res.status === 400 || res.status === 422) {
+      var detail = fieldText(data);
+      setStatus(detail ? '内容有问题：' + detail : '留言内容需为 1–500 字，请修改后再试。', 'error');
+      return;
+    }
+    if (res.status === 403 || code === 'BAD_ORIGIN') {
+      setStatus('请求被安全检查拦下了，请刷新页面后再试。', 'error');
+      return;
+    }
+    if (res.status === 415) {
+      setStatus('请求格式不正确，请刷新页面后再试。', 'error');
+      return;
+    }
+    if (res.status >= 500) {
+      setStatus('服务器开小差了，留言没发出去，请稍后再试。', 'error');
+      return;
+    }
+    setStatus('发送失败，请稍后再试。', 'error');
+  }
+
+  function showGuest() {
+    el.compose.hidden = true;
+    el.cta.hidden = false;
+  }
+
+  function showCompose() {
+    el.cta.hidden = true;
+    el.compose.hidden = false;
+  }
+
+  async function probeAuth() {
+    if (!hasAuthCookie()) { showGuest(); return; }
+    try {
+      var res = await fetch('/api/auth/me', { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+      if (res.ok) showCompose();
+      else showGuest();
+    } catch (err) {
+      showGuest();
+    }
+  }
+
+  async function submit() {
+    if (sending) return;
+    var body = el.ta.value.trim();
+    if (!body) {
+      setStatus('写点什么再发送。', 'error');
+      el.ta.focus();
+      return;
+    }
+    if (body.length > 500) {
+      setStatus('留言最多 500 字，请删减后再试。', 'error');
+      return;
+    }
+    sending = true;
+    el.send.disabled = true;
+    el.send.setAttribute('aria-busy', 'true');
+    setSendText('发送中…');
+    setStatus('');
+    try {
+      var res = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ body: body })
+      });
+      var data = null;
+      try { data = await res.json(); } catch (err) { data = null; }
+      if (res.ok) {
+        el.ta.value = '';
+        countText();
+        if (data && data.pending === true) {
+          setStatus('留言已提交，审核后展示。', 'ok');
+        } else {
+          setStatus('留言已发布，已显示在下方。', 'ok');
+          await refreshList();
+        }
+      } else {
+        handleError(res, data);
+      }
+    } catch (err) {
+      setStatus('网络不太顺，留言没发出去，请稍后重试。', 'error');
+    } finally {
+      sending = false;
+      el.send.removeAttribute('aria-busy');
+      if (coolLeft > 0) {
+        el.send.disabled = true;
+        setSendText('请 ' + coolLeft + ' 秒后重试');
+      } else {
+        el.send.disabled = false;
+        setSendText(SEND_TEXT);
+      }
+    }
+  }
+
+  el.ta.addEventListener('input', countText);
+  el.ta.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      submit();
+    }
+  });
+  el.send.addEventListener('click', submit);
+  el.more.addEventListener('click', function () { load(true); });
+
+  countText();
+  probeAuth();
+  load(false);
+})();
+</script>
+  <script src="/projects/nimbus-nav.js" defer></script>
+</body>
+</html>

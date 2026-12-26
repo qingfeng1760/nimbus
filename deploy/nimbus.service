@@ -1,0 +1,25 @@
+[Unit]
+Description=Nimbus
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=nimbus
+Group=nimbus
+WorkingDirectory=/srv/nimbus/current
+EnvironmentFile=/srv/nimbus/.env
+Environment=NODE_ENV=production
+Environment=TRUST_PROXY=1
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+MemoryMax=900M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/nimbus/shared
+
+[Install]
+WantedBy=multi-user.target

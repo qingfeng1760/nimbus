@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-aurora-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Aurora UI v2.0.0 · 零依赖组件库与文档</title>
+<meta name="description" content="零依赖、可 keyboard 操作的圆润组件库：按钮、表单、开关、Tabs、对话框、Toast、Tooltip。带实时演示与复制代码。">
+<!-- canonical 使用规范地址 /projects/aurora-ui/；旧 /index.html 会 301 到这里 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nimbus">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="Aurora UI · Nimbus 作品">
+<meta property="og:description" content="一套克制的圆润组件库，暗色也好看。">
+<meta property="og:url" content="https://nimbus.icu/projects/aurora-ui/">
+<meta property="og:image" content="https://nimbus.icu/og/project-aurora-ui.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Aurora UI · Nimbus 作品">
+<meta name="twitter:description" content="一套克制的圆润组件库，暗色也好看。">
+<meta name="twitter:image" content="https://nimbus.icu/og/project-aurora-ui.png">
+<link rel="canonical" href="https://nimbus.icu/projects/aurora-ui/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Aurora UI","description":"一套克制的圆润组件库，暗色也好看。","url":"https://nimbus.icu/projects/aurora-ui/","image":"https://nimbus.icu/og/project-aurora-ui.png"}</script>
+<link rel="stylesheet" href="aurora-ui.css">
+<script>
+/* 主题冷启动：主站 cookie → 本页偏好 → 系统，避免先浅后深闪一下 */
+(function () { try {
+  var m = document.cookie.match(/(?:^|;\s*)theme=(light|dark)/);
+  var saved = null;
+  try { saved = localStorage.getItem('aurora:theme'); } catch (e) {}
+  var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var t = m ? m[1] : (saved === 'dark' || saved === 'light' ? saved : (systemDark ? 'dark' : 'light'));
+  var r = document.documentElement;
+  r.setAttribute('data-theme', t);
+  r.setAttribute('data-aurora-theme', t);
+  r.style.colorScheme = t;
+} catch (err) {} })();
+</script>
+<style>
+:root { --au-page-width: 960px; }
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--au-bg);
+  color: var(--au-text);
+  font-family: var(--au-font);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+::selection { background: var(--au-brand-soft); color: var(--au-brand-text); }
+
+.wrap { max-width: var(--au-page-width); margin: 0 auto; padding: 24px 16px 64px; }
+
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 26px; }
+.bar__tools { display: flex; align-items: center; gap: 8px; }
+.back {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 14px;
+  border-radius: var(--au-radius-md);
+  background: var(--au-brand-soft); color: var(--au-text);
+  text-decoration: none; font-size: 14px; font-weight: 500;
+}
+.back:hover { color: var(--au-brand-text); }
+
+.head { margin-bottom: 22px; }
+h1 { font-size: 28px; line-height: 1.2; letter-spacing: -.01em; margin-bottom: 8px; }
+.lead { color: var(--au-muted); max-width: 60ch; }
+.lead code { font-size: 13.5px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.meta { margin-top: 12px; font-size: 12.5px; color: var(--au-muted); }
+
+.toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 26px; padding: 0; list-style: none; }
+.toc a {
+  display: inline-flex; align-items: center; min-height: 34px;
+  padding: 0 11px; border: 1px solid var(--au-border);
+  border-radius: var(--au-radius-full);
+  background: var(--au-surface); color: var(--au-muted);
+  font-size: 12.5px; font-weight: 500; text-decoration: none;
+}
+.toc a:hover { color: var(--au-brand-text); border-color: var(--au-border-strong); }
+
+.sec { margin-top: 34px; scroll-margin-top: 16px; }
+.sec > h2 { font-size: 20px; line-height: 1.3; letter-spacing: -.01em; }
+.sec__lead { margin: 6px 0 12px; color: var(--au-muted); font-size: 14px; max-width: 68ch; }
+.sec__lead code { font-size: 12.5px; }
+
+/* 光晕直接画在 .stage 自己的背景层上：不用伪元素 + isolation + overflow:hidden。
+   这样下拉菜单 / tooltip 这类"要溢出容器"的组件不会被裁掉或压到下一块下面。 */
+.stage {
+  position: relative;
+  background-color: var(--au-surface);
+  background-image:
+    radial-gradient(circle at 12% -10%, rgba(93, 139, 244, .30) 0%, rgba(93, 139, 244, 0) 48%),
+    radial-gradient(circle at 96% 108%, rgba(139, 124, 246, .24) 0%, rgba(139, 124, 246, 0) 52%);
+  border: 1px solid var(--au-border);
+  border-radius: var(--au-radius-lg);
+  padding: 20px;
+  box-shadow: var(--au-shadow-card);
+}
+[data-aurora-theme="dark"] .stage,
+[data-theme="dark"] .stage {
+  background-image:
+    radial-gradient(circle at 12% -10%, rgba(59, 130, 246, .22) 0%, rgba(59, 130, 246, 0) 50%),
+    radial-gradient(circle at 96% 108%, rgba(99, 102, 241, .17) 0%, rgba(99, 102, 241, 0) 52%);
+}
+
+.demo { display: flex; flex-direction: column; gap: 16px; }
+.demo--grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px; }
+.demo--cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.demo--form { display: grid; gap: 16px; max-width: 460px; }
+.demo__label { margin-bottom: 9px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; color: var(--au-muted); }
+.cluster { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.cluster--baseline { align-items: baseline; }
+.stack { display: flex; flex-direction: column; gap: 2px; }
+.metric { font-size: 12.5px; color: var(--au-muted); }
+.metric b { color: var(--au-text); font-variant-numeric: tabular-nums; }
+.hintline { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--au-muted); }
+.form-status {
+  margin: 0; padding: 9px 12px;
+  border-radius: var(--au-radius-sm);
+  background: var(--au-brand-soft); color: var(--au-brand-text);
+  font-size: 12.5px; font-weight: 600;
+}
+.form-status[hidden] { display: none; }
+
+.codebar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--au-border);
+}
+.codebar__title { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; color: var(--au-muted); }
+.code {
+  margin: 10px 0 0; padding: 14px;
+  border: 1px solid var(--au-border);
+  border-radius: var(--au-radius-md);
+  background: var(--au-surface-2);
+  color: var(--au-text);
+  font-size: 12.5px; line-height: 1.65;
+  overflow-x: auto;
+  white-space: pre;
+  tab-size: 2;
+}
+.code code { font-size: inherit; }
+
+.token-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.token-table caption { text-align: left; padding-bottom: 10px; font-size: 12.5px; color: var(--au-muted); }
+.token-table th, .token-table td { padding: 8px 10px; border-bottom: 1px solid var(--au-border); text-align: left; }
+.token-table th { font-size: 11.5px; letter-spacing: .06em; color: var(--au-muted); }
+.token-table td code { font-size: 12px; }
+.swatch {
+  display: inline-block; width: 14px; height: 14px; margin-right: 6px;
+  border: 1px solid var(--au-border-strong); border-radius: 4px;
+  vertical-align: -2px;
+}
+.table-wrap { overflow-x: auto; }
+
+.foot {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+  margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--au-border);
+  color: var(--au-muted); font-size: 12.5px;
+}
+.foot code { font-size: 11.5px; }
+
+@media (max-width: 720px) {
+  .stage { padding: 16px; }
+  h1 { font-size: 25px; }
+  .sec { margin-top: 28px; }
+}
+</style>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+</head>
+<body>
+<a class="au-sr-only" href="#main">跳到主要内容</a>
+
+<main class="wrap" id="main">
+  <header class="bar">
+    <a class="back" href="/works" data-nimbus-back>← 返回作品集</a>
+    <div class="bar__tools">
+      <span class="au-badge au-badge--brand">v2.0.0</span>
+      <button class="au-btn au-btn--secondary au-btn--sm" type="button" data-au-theme-toggle aria-pressed="false">暗色模式</button>
+    </div>
+  </header>
+
+  <header class="head">
+    <h1>Aurora UI</h1>
+    <p class="lead">一套克制的圆润组件库，暗色也好看。零依赖、可直接 <code>&lt;link&gt;</code> 引入：一个 CSS 负责外观，一个 JS 负责键盘行为，都可以单独使用。</p>
+    <ul class="tags">
+      <li class="au-tag au-tag--brand">零依赖</li>
+      <li class="au-tag au-tag--line">可键盘操作</li>
+      <li class="au-tag">浅色 / 暗色</li>
+      <li class="au-tag">无外部请求</li>
+    </ul>
+    <div class="actions">
+      <a class="au-btn au-btn--primary" href="aurora-ui.css" download="aurora-ui.css">下载 CSS</a>
+      <a class="au-btn au-btn--secondary" href="aurora-ui.js" download="aurora-ui.js">下载 JS</a>
+      <a class="au-btn au-btn--ghost" href="#start">快速开始</a>
+    </div>
+    <p class="meta">版本 2.0.0 · 更新于 2026-12-25 · 13 个可交互组件 · 演示与文档同源，无构建步骤</p>
+  </header>
+
+  <nav aria-label="组件目录">
+    <ul class="toc">
+      <li><a href="#start">快速开始</a></li>
+      <li><a href="#button">Button</a></li>
+      <li><a href="#field">Field</a></li>
+      <li><a href="#choice">Checkbox / Radio / Switch</a></li>
+      <li><a href="#segmented">Segmented</a></li>
+      <li><a href="#card">Card / Badge / Tag</a></li>
+      <li><a href="#tabs">Tabs</a></li>
+      <li><a href="#modal">Modal</a></li>
+      <li><a href="#toast">Toast</a></li>
+      <li><a href="#tooltip">Tooltip</a></li>
+      <li><a href="#extras">Progress / Skeleton / Menu</a></li>
+      <li><a href="#tokens">Token</a></li>
+    </ul>
+  </nav>
+
+  <!-- ================= 快速开始 ================= -->
+  <section class="sec" id="start" aria-labelledby="h-start">
+    <h2 id="h-start">快速开始</h2>
+    <p class="sec__lead">把两个文件放在同一个目录，页面里引入即可。样式表只用 <code>au-</code> 前缀的类，不会覆盖你已有的元素样式。</p>
+
+    <div class="stage">
+      <div class="demo">
+        <div class="cluster">
+          <a class="au-btn au-btn--primary" href="aurora-ui.css" download="aurora-ui.css">下载 aurora-ui.css</a>
+          <a class="au-btn au-btn--secondary" href="aurora-ui.js" download="aurora-ui.js">下载 aurora-ui.js</a>
+        </div>
+        <p class="hintline">下载链接指向本目录的真实文件；也可以用下面的代码直接从本项目引用。</p>
+      </div>
+
+      <div class="codebar">
+        <span class="codebar__title">最小接入</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-start">复制代码</button>
+      </div>
+      <pre class="code" id="code-start"><code>&lt;link rel="stylesheet" href="aurora-ui.css"&gt;
+&lt;script src="aurora-ui.js" defer&gt;&lt;/script&gt;
+
+&lt;button class="au-btn au-btn--primary" type="button"
+        data-au-toast="已保存" data-au-toast-tone="success"&gt;保存&lt;/button&gt;</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= Button ================= -->
+  <section class="sec" id="button" aria-labelledby="h-button">
+    <h2 id="h-button">Button 按钮</h2>
+    <p class="sec__lead">四种变体、三种尺寸。所有尺寸的触控目标都不小于 44px；<code>disabled</code> 用原生属性，<code>aria-busy</code> 期间点击会被 JavaScript 拦截。</p>
+
+    <div class="stage">
+      <div class="demo demo--grid">
+        <div>
+          <p class="demo__label">变体</p>
+          <div class="cluster">
+            <button class="au-btn au-btn--primary" type="button">主要操作</button>
+            <button class="au-btn au-btn--secondary" type="button">次要操作</button>
+            <button class="au-btn au-btn--ghost" type="button">幽灵按钮</button>
+            <button class="au-btn au-btn--danger" type="button">删除</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="demo__label">尺寸</p>
+          <div class="cluster cluster--baseline">
+            <button class="au-btn au-btn--primary au-btn--sm" type="button">小号</button>
+            <button class="au-btn au-btn--primary" type="button">中号</button>
+            <button class="au-btn au-btn--primary au-btn--lg" type="button">大号</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="demo__label">禁用与加载（连续点两次，计数只会加 1）</p>
+          <div class="cluster">
+            <button class="au-btn au-btn--primary" type="button" disabled>暂不可用</button>
+            <button class="au-btn au-btn--secondary" type="button" disabled>已禁用</button>
+            <button class="au-btn au-btn--primary" type="button" id="btn-loading">保存更改</button>
+            <span class="metric">点击 <b id="load-count">0</b> 次</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="codebar">
+        <span class="codebar__title">HTML</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-button">复制代码</button>
+      </div>
+      <pre class="code" id="code-button"><code>&lt;button class="au-btn au-btn--primary" type="button"&gt;主要操作&lt;/button&gt;
+&lt;button class="au-btn au-btn--ghost au-btn--sm" type="button"&gt;幽灵按钮&lt;/button&gt;
+&lt;button class="au-btn au-btn--primary" type="button" disabled&gt;暂不可用&lt;/button&gt;
+
+&lt;script&gt;Aurora.loading(button, true) // aria-busy，点击被拦截&lt;/script&gt;</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= Field ================= -->
+  <section class="sec" id="field" aria-labelledby="h-field">
+    <h2 id="h-field">Field 表单字段</h2>
+    <p class="sec__lead">label、hint、error 三层结构。提交时用原生 <code>validity</code> 校验，错误写进 <code>[data-au-error]</code>，同时设置 <code>aria-invalid="true"</code> 并把焦点移到第一个出错字段。</p>
+
+    <div class="stage">
+      <form class="demo demo--form" id="demo-form" data-au-form data-au-success="设置已保存" novalidate>
+        <div class="au-field">
+          <label class="au-label" for="f-email">工作邮箱 <span class="au-label__req" aria-hidden="true">*</span><span class="au-sr-only">（必填）</span></label>
+          <input class="au-input" id="f-email" name="email" type="email" required autocomplete="email"
+                 placeholder="you@studio.design" aria-invalid="false"
+                 aria-describedby="f-email-hint f-email-error">
+          <p class="au-hint" id="f-email-hint">只用于发送构建通知，不会公开。</p>
+          <p class="au-error" id="f-email-error" data-au-error hidden><span class="au-error__icon" aria-hidden="true">!</span><span data-au-error-text></span></p>
+        </div>
+
+        <div class="au-field">
+          <label class="au-label" for="f-plan">套餐</label>
+          <div class="au-select">
+            <select id="f-plan" name="plan" aria-describedby="f-plan-hint">
+              <option value="free">免费</option>
+              <option value="team">团队</option>
+              <option value="scale">规模</option>
+            </select>
+          </div>
+          <p class="au-hint" id="f-plan-hint">原生 select，移动端唤起系统选择器。</p>
+        </div>
+
+        <div class="au-field">
+          <label class="au-label" for="f-note">备注</label>
+          <textarea class="au-textarea" id="f-note" name="note" rows="3" placeholder="可留空"></textarea>
+        </div>
+
+        <p class="form-status" data-au-form-status hidden aria-live="polite"></p>
+
+        <div class="cluster">
+          <button class="au-btn au-btn--primary" type="submit">保存设置</button>
+          <button class="au-btn au-btn--secondary" type="reset">重置</button>
+        </div>
+      </form>
+
+      <div class="codebar">
+        <span class="codebar__title">HTML</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-field">复制代码</button>
+      </div>
+      <pre class="code" id="code-field"><code>&lt;form data-au-form novalidate&gt;
+  &lt;div class="au-field"&gt;
+    &lt;label class="au-label" for="email"&gt;邮箱 &lt;span class="au-label__req"&gt;*&lt;/span&gt;&lt;/label&gt;
+    &lt;input class="au-input" id="email" type="email" required
+           aria-describedby="email-hint email-error"&gt;
+    &lt;p class="au-hint" id="email-hint"&gt;只用于登录通知。&lt;/p&gt;
+    &lt;p class="au-error" id="email-error" data-au-error hidden&gt;
+      &lt;span class="au-error__icon" aria-hidden="true"&gt;!&lt;/span&gt;
+      &lt;span data-au-error-text&gt;&lt;/span&gt;
+    &lt;/p&gt;
+  &lt;/div&gt;
+  &lt;button class="au-btn au-btn--primary" type="submit"&gt;保存&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= Checkbox / Radio / Switch ================= -->
+  <section class="sec" id="choice" aria-labelledby="h-choice">
+    <h2 id="h-choice">Checkbox / Radio / Switch</h2>
+    <p class="sec__lead">三者都是原生控件：外观用 <code>appearance: none</code> 重画，语义、键盘行为、读屏播报全部保留。<code>Space</code> 切换，Radio 组内用方向键切换。</p>
+
+    <div class="stage">
+      <div class="demo demo--grid">
+        <div>
+          <p class="demo__label">Checkbox</p>
+          <div class="stack">
+            <label class="au-check">
+              <input class="au-check__input" type="checkbox" id="chk-notify" checked>
+              <span class="au-check__label">接收构建通知</span>
+            </label>
+            <label class="au-check">
+              <input class="au-check__input" type="checkbox" id="chk-digest">
+              <span class="au-check__label">每周摘要</span>
+            </label>
+            <label class="au-check">
+              <input class="au-check__input" type="checkbox" id="chk-locked" disabled>
+              <span class="au-check__label">由管理员锁定</span>
+            </label>
+          </div>
+        </div>
+
+        <fieldset class="au-fieldset">
+          <legend class="au-legend">Radio（方向键切换）</legend>
+          <div class="stack">
+            <label class="au-check">
+              <input class="au-check__input au-radio__input" type="radio" name="plan-demo" id="plan-free" value="free" checked>
+              <span class="au-check__label">免费</span>
+            </label>
+            <label class="au-check">
+              <input class="au-check__input au-radio__input" type="radio" name="plan-demo" id="plan-team" value="team">
+              <span class="au-check__label">团队</span>
+            </label>
+            <label class="au-check">
+              <input class="au-check__input au-radio__input" type="radio" name="plan-demo" id="plan-scale" value="scale">
+              <span class="au-check__label">规模</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div>
+          <p class="demo__label">Switch（Space 切换）</p>
+          <div class="stack">
+            <label class="au-switch">
+              <input class="au-switch__input" type="checkbox" id="sw-follow">
+              <span class="au-switch__track" aria-hidden="true"></span>
+              <span class="au-switch__text">暗色跟随系统</span>
+            </label>
+            <label class="au-switch">
+              <input class="au-switch__input" type="checkbox" id="sw-compact" checked>
+              <span class="au-switch__track" aria-hidden="true"></span>
+              <span class="au-switch__text">紧凑模式</span>
+            </label>
+            <label class="au-switch">
+              <input class="au-switch__input" type="checkbox" id="sw-locked" disabled>
+              <span class="au-switch__track" aria-hidden="true"></span>
+              <span class="au-switch__text">不可更改</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="codebar">
+        <span class="codebar__title">HTML</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-choice">复制代码</button>
+      </div>
+      <pre class="code" id="code-choice"><code>&lt;label class="au-check"&gt;
+  &lt;input class="au-check__input" type="checkbox" checked&gt;
+  &lt;span class="au-check__label"&gt;接收构建通知&lt;/span&gt;
+&lt;/label&gt;
+
+&lt;label class="au-switch"&gt;
+  &lt;input class="au-switch__input" type="checkbox"&gt;
+  &lt;span class="au-switch__track" aria-hidden="true"&gt;&lt;/span&gt;
+  &lt;span class="au-switch__text"&gt;紧凑模式&lt;/span&gt;
+&lt;/label&gt;</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= Segmented ================= -->
+  <section class="sec" id="segmented" aria-labelledby="h-seg">
+    <h2 id="h-seg">Segmented 分段控件</h2>
+    <p class="sec__lead"><code>role="radiogroup"</code> + <code>role="radio"</code> 语义。只有选中项 <code>tabindex="0"</code>，左右方向键循环切换，<code>Home</code>/<code>End</code> 跳到首尾。</p>
+
+    <div class="stage">
+      <div class="demo">
+        <div class="au-seg" role="radiogroup" aria-label="界面密度" data-au-seg>
+          <button class="au-seg__item" type="button" role="radio" aria-checked="true" tabindex="0">紧凑</button>
+          <button class="au-seg__item" type="button" role="radio" aria-checked="false" tabindex="-1">标准</button>
+          <button class="au-seg__item" type="button" role="radio" aria-checked="false" tabindex="-1">宽松</button>
+        </div>
+        <p class="hintline">Tab 进入后按 ← → 切换，或用鼠标 / 触摸直接点。</p>
+      </div>
+
+      <div class="codebar">
+        <span class="codebar__title">HTML</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-seg">复制代码</button>
+      </div>
+      <pre class="code" id="code-seg"><code>&lt;div class="au-seg" role="radiogroup" aria-label="界面密度" data-au-seg&gt;
+  &lt;button class="au-seg__item" type="button" role="radio"
+          aria-checked="true" tabindex="0"&gt;紧凑&lt;/button&gt;
+  &lt;button class="au-seg__item" type="button" role="radio"
+          aria-checked="false" tabindex="-1"&gt;标准&lt;/button&gt;
+&lt;/div&gt;</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= Card / Badge / Tag ================= -->
+  <section class="sec" id="card" aria-labelledby="h-card">
+    <h2 id="h-card">Card / Badge / Tag</h2>
+    <p class="sec__lead">卡片沿用样张里的渐变卡片气质；Badge 有 5 种色调，都带 <code>--dot</code> 圆点变体；Tag 可带一个移除按钮。</p>
+
+    <div class="stage">
+      <div class="demo">
+        <div class="demo--cols">
+          <article class="au-card au-card--accent">
+            <p class="au-card__kicker">AURORA CARD</p>
+            <p class="au-card__metric">128<small>次构建</small></p>
+            <p class="au-card__body">本周 · 7 天 · 全部通过</p>
+          </article>
+
+          <article class="au-card">
+            <div class="au-card__head">
+              <h3 class="au-card__title">团队计划</h3>
+              <span class="au-badge au-badge--brand au-badge--dot">推荐</span>
+            </div>
+            <p class="au-card__body">每月 500 次构建、3 位协作者、30 天构建历史。</p>
+            <div class="au-card__foot">
+              <button class="au-btn au-btn--primary au-btn--sm" type="button"
+                      data-au-toast="已切换到团队计划" data-au-toast-title="计划已更新" data-au-toast-tone="success">切换</button>
+              <button class="au-btn au-btn--ghost au-btn--sm" type="button"
+                      data-au-toast="已加入稍后处理">稍后</button>
+            </div>
+          </article>
+        </div>
+
+        <div class="cluster">
+          <span class="au-badge au-badge--brand">品牌</span>
+          <span class="au-badge au-badge--success au-badge--dot">通过</span>
+          <span class="au-badge au-badge--warn au-badge--dot">待审</span>
+          <span class="au-badge au-badge--danger au-badge--dot">失败</span>
+          <span class="au-badge au-badge--neutral">草稿</span>
+        </div>
+
+        <div class="cluster">
+          <span class="au-tag au-tag--brand">圆润<button class="au-tag__remove" type="button" aria-label="移除标签：圆润" data-au-tag-remove>×</button></span>
+          <span class="au-tag au-tag--line">克制<button class="au-tag__remove" type="button" aria-label="移除标签：克制" data-au-tag-remove>×</button></span>
+          <span class="au-tag">暗色一致<button class="au-tag__remove" type="button" aria-label="移除标签：暗色一致" data-au-tag-remove>×</button></span>
+          <span class="au-tag au-tag--brand">可访问<button class="au-tag__remove" type="button" aria-label="移除标签：可访问" data-au-tag-remove>×</button></span>
+        </div>
+      </div>
+
+      <div class="codebar">
+        <span class="codebar__title">HTML</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-card">复制代码</button>
+      </div>
+      <pre class="code" id="code-card"><code>&lt;article class="au-card au-card--accent"&gt;
+  &lt;p class="au-card__kicker"&gt;AURORA CARD&lt;/p&gt;
+  &lt;p class="au-card__metric"&gt;128&lt;small&gt;次构建&lt;/small&gt;&lt;/p&gt;
+  &lt;p class="au-card__body"&gt;本周 · 7 天 · 全部通过&lt;/p&gt;
+&lt;/article&gt;
+
+&lt;span class="au-badge au-badge--success au-badge--dot"&gt;通过&lt;/span&gt;
+&lt;span class="au-tag au-tag--brand"&gt;圆润&lt;/span&gt;</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= Tabs ================= -->
+  <section class="sec" id="tabs" aria-labelledby="h-tabs">
+    <h2 id="h-tabs">Tabs 标签页</h2>
+    <p class="sec__lead"><code>role="tablist" / tab / tabpanel</code>，roving tabindex。← → 循环切换，<code>Home</code>/<code>End</code> 跳首尾，<code>aria-selected</code> 与面板显隐同步。</p>
+
+    <div class="stage">
+      <div class="au-tabs" data-au-tabs>
+        <div class="au-tablist" role="tablist" aria-label="项目视图">
+          <button class="au-tab" type="button" role="tab" id="tab-a" aria-selected="true" aria-controls="panel-a" tabindex="0">概览</button>
+          <button class="au-tab" type="button" role="tab" id="tab-b" aria-selected="false" aria-controls="panel-b" tabindex="-1">构建</button>
+          <button class="au-tab" type="button" role="tab" id="tab-c" aria-selected="false" aria-controls="panel-c" tabindex="-1">设置</button>
+        </div>
+        <div class="au-tabpanel" role="tabpanel" id="panel-a" aria-labelledby="tab-a" tabindex="0">
+          <p>这是「概览」面板。切换只改 <code>aria-selected</code> 与 <code>hidden</code>，不重建 DOM。</p>
+        </div>
+        <div class="au-tabpanel" role="tabpanel" id="panel-b" aria-labelledby="tab-b" tabindex="0" hidden>
+          <p>这是「构建」面板：最近一次构建 42 秒，缓存命中 87%。</p>
+        </div>
+        <div class="au-tabpanel" role="tabpanel" id="panel-c" aria-labelledby="tab-c" tabindex="0" hidden>
+          <p>这是「设置」面板。面板自身可聚焦（<code>tabindex="0"</code>），方便从标签页直接 Tab 进来。</p>
+        </div>
+      </div>
+
+      <div class="codebar">
+        <span class="codebar__title">HTML</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-tabs">复制代码</button>
+      </div>
+      <pre class="code" id="code-tabs"><code>&lt;div class="au-tabs" data-au-tabs&gt;
+  &lt;div class="au-tablist" role="tablist" aria-label="项目视图"&gt;
+    &lt;button class="au-tab" role="tab" id="tab-a"
+            aria-selected="true" aria-controls="panel-a" tabindex="0"&gt;概览&lt;/button&gt;
+    &lt;button class="au-tab" role="tab" id="tab-b"
+            aria-selected="false" aria-controls="panel-b" tabindex="-1"&gt;构建&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class="au-tabpanel" role="tabpanel" id="panel-a"
+       aria-labelledby="tab-a" tabindex="0"&gt;…&lt;/div&gt;
+  &lt;div class="au-tabpanel" role="tabpanel" id="panel-b"
+       aria-labelledby="tab-b" tabindex="0" hidden&gt;…&lt;/div&gt;
+&lt;/div&gt;</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= Modal ================= -->
+  <section class="sec" id="modal" aria-labelledby="h-modal">
+    <h2 id="h-modal">Modal 对话框</h2>
+    <p class="sec__lead">原生 <code>&lt;dialog&gt;</code> + <code>showModal()</code>：焦点被限制在对话框内，<code>Esc</code> 关闭，关闭后焦点回到触发按钮。点遮罩、点关闭按钮、点“取消”都会关闭。</p>
+
+    <div class="stage">
+      <div class="demo">
+        <div class="cluster">
+          <button class="au-btn au-btn--secondary" type="button" id="open-modal" data-au-modal-open="demo-modal">打开对话框</button>
+          <button class="au-btn au-btn--ghost au-btn--sm" type="button" data-au-modal-open="demo-modal">用另一个按钮打开</button>
+        </div>
+        <p class="hintline">打开后按 Tab 循环，按 Esc 关闭，焦点会回到刚才那个按钮。</p>
+      </div>
+
+      <div class="codebar">
+        <span class="codebar__title">HTML · data-au-modal-open 指向 dialog 的 id</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-modal">复制代码</button>
+      </div>
+      <pre class="code" id="code-modal"><code>&lt;button class="au-btn" type="button" data-au-modal-open="confirm"&gt;删除…&lt;/button&gt;
+
+&lt;dialog class="au-modal" id="confirm" aria-labelledby="confirm-title"&gt;
+  &lt;div class="au-modal__head"&gt;
+    &lt;h2 class="au-modal__title" id="confirm-title"&gt;删除构建缓存？&lt;/h2&gt;
+    &lt;button class="au-modal__close" type="button" data-au-modal-close
+            aria-label="关闭对话框"&gt;×&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class="au-modal__body"&gt;&lt;p&gt;下次构建会重新生成。&lt;/p&gt;&lt;/div&gt;
+  &lt;div class="au-modal__foot"&gt;
+    &lt;button class="au-btn au-btn--secondary" type="button" data-au-modal-close&gt;取消&lt;/button&gt;
+    &lt;button class="au-btn au-btn--danger" type="button" data-au-modal-close&gt;删除&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/dialog&gt;</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= Toast ================= -->
+  <section class="sec" id="toast" aria-labelledby="h-toast">
+    <h2 id="h-toast">Toast 轻提示</h2>
+    <p class="sec__lead">容器是 <code>aria-live="polite"</code>，默认 4 秒后自动消失，也可以手动关闭；鼠标悬停时暂停计时。调用 <code>Aurora.toast()</code>，或用 <code>data-au-toast</code> 属性。</p>
+
+    <div class="stage">
+      <div class="demo">
+        <div class="cluster">
+          <button class="au-btn au-btn--secondary" type="button"
+                  data-au-toast="构建已完成，用时 42 秒。" data-au-toast-title="成功" data-au-toast-tone="success">成功提示</button>
+          <button class="au-btn au-btn--secondary" type="button"
+                  data-au-toast="网络连接超时，请稍后重试。" data-au-toast-title="出错了" data-au-toast-tone="error">错误提示</button>
+          <button class="au-btn au-btn--secondary" type="button"
+                  data-au-toast="这是一条普通通知，4 秒后自动消失。">普通提示</button>
+        </div>
+        <p class="hintline">提示出现在右下角（窄屏时贴底全宽）。</p>
+      </div>
+
+      <div class="codebar">
+        <span class="codebar__title">JavaScript</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-toast">复制代码</button>
+      </div>
+      <pre class="code" id="code-toast"><code>Aurora.toast('构建已完成，用时 42 秒。', {
+  title: '成功',
+  tone: 'success',   // info | success | error | warning
+  duration: 4000     // 毫秒；0 = 不自动消失
+});
+
+// 或者纯 HTML：
+// &lt;button class="au-btn" data-au-toast="已保存" data-au-toast-tone="success"&gt;保存&lt;/button&gt;</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= Tooltip ================= -->
+  <section class="sec" id="tooltip" aria-labelledby="h-tooltip">
+    <h2 id="h-tooltip">Tooltip 提示气泡</h2>
+    <p class="sec__lead">hover 和键盘 focus 都会显示，触摸设备点一下也能看。气泡带 <code>role="tooltip"</code>，触发元素的 <code>aria-describedby</code> 永久关联，不依赖鼠标。</p>
+
+    <div class="stage">
+      <div class="demo">
+        <div class="cluster">
+          <button class="au-btn au-btn--secondary" type="button" id="tip-demo" data-au-tooltip="保存后 30 天内可在回收站恢复">撤销删除</button>
+          <span class="au-badge au-badge--neutral" data-au-tooltip="这个标签只是说明，气泡会上移避免挡字">悬停看提示</span>
+        </div>
+        <p class="hintline">用 Tab 聚焦第一个按钮，气泡会出现在它上方。</p>
+      </div>
+
+      <div class="codebar">
+        <span class="codebar__title">HTML</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-tooltip">复制代码</button>
+      </div>
+      <pre class="code" id="code-tooltip"><code>&lt;button class="au-btn" type="button"
+        data-au-tooltip="保存后 30 天内可在回收站恢复"&gt;
+  撤销删除
+&lt;/button&gt;</code></pre>
+    </div>
+  </section>
+
+  <!-- ================= 加分组件 ================= -->
+  <section class="sec" id="extras" aria-labelledby="h-extras">
+    <h2 id="h-extras">Progress / Skeleton / Avatar / Menu</h2>
+    <p class="sec__lead">四个附加组件：进度条带 <code>role="progressbar"</code> 数值；骨架屏在 <code>prefers-reduced-motion</code> 下停止扫光；下拉菜单支持方向键、<code>Esc</code> 关闭并把焦点还给触发器。</p>
+
+    <div class="stage">
+      <div class="demo demo--grid">
+        <div>
+          <p class="demo__label">Progress</p>
+          <div class="au-progress" id="prog-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40" aria-valuetext="40%" aria-label="上传进度">
+            <span class="au-progress__bar" id="prog-bar" style="width:40%"></span>
+          </div>
+          <div class="cluster" style="margin-top:10px">
+            <button class="au-btn au-btn--secondary au-btn--sm" type="button" id="prog-add">推进 20%</button>
+            <span class="metric" id="prog-text">40%</span>
+          </div>
+        </div>
+
+        <div>
+          <p class="demo__label">Skeleton</p>
+          <div class="stack" style="gap:8px">
+            <span class="au-skeleton" style="width:72%"></span>
+            <span class="au-skeleton" style="width:100%"></span>
+            <span class="au-skeleton" style="width:46%"></span>
+          </div>
+        </div>
+
+        <div>
+          <p class="demo__label">Avatar</p>
+          <div class="cluster">
+            <span class="au-avatar" aria-hidden="true">AU</span>
+            <span class="au-avatar au-avatar--lg" aria-hidden="true">雨</span>
+            <span class="hintline">Aurora 团队</span>
+          </div>
+        </div>
+
+        <div>
+          <p class="demo__label">Menu（↓ 打开，Esc 关闭）</p>
+          <div class="au-menu" data-au-menu>
+            <button class="au-btn au-btn--secondary au-menu__trigger" type="button"
+                    data-au-menu-trigger aria-haspopup="true" aria-expanded="false" aria-controls="menu-demo">项目操作</button>
+            <div class="au-menu__list" id="menu-demo" role="menu" aria-label="项目操作">
+              <button class="au-menu__item" type="button" role="menuitem"
+                      data-au-toast="链接已复制到剪贴板">复制链接</button>
+              <button class="au-menu__item" type="button" role="menuitem"
+                      data-au-toast="已重新构建，稍后刷新查看">重新构建</button>
+              <div class="au-menu__sep" role="separator"></div>
+              <button class="au-menu__item" type="button" role="menuitem" data-danger="true"
+                      data-au-toast="已归档，可在回收站恢复" data-au-toast-tone="error">归档项目</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Token ================= -->
+  <section class="sec" id="tokens" aria-labelledby="h-tokens">
+    <h2 id="h-tokens">Token 与主题</h2>
+    <p class="sec__lead">外观全部走 CSS 变量。暗色有两种打开方式：<code>&lt;html data-aurora-theme="dark"&gt;</code> 或 <code>&lt;html data-theme="dark"&gt;</code>；给任意容器加同名属性可以做局部暗色。</p>
+
+    <div class="stage">
+      <div class="table-wrap">
+        <table class="token-table">
+          <caption>常用变量（浅色 / 暗色值均由样式表内同一份 token 定义）</caption>
+          <thead>
+            <tr><th scope="col">变量</th><th scope="col">浅色</th><th scope="col">暗色</th><th scope="col">用途</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>--au-bg</code></td><td><span class="swatch" style="background:#F6FAFF"></span>#F6FAFF</td><td><span class="swatch" style="background:#171A1F"></span>#171A1F</td><td>页面背景</td></tr>
+            <tr><td><code>--au-surface</code></td><td><span class="swatch" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="swatch" style="background:#1E222A"></span>#1E222A</td><td>卡片 / 输入框</td></tr>
+            <tr><td><code>--au-text</code></td><td><span class="swatch" style="background:#0F172A"></span>#0F172A</td><td><span class="swatch" style="background:#F5F7FA"></span>#F5F7FA</td><td>正文</td></tr>
+            <tr><td><code>--au-muted</code></td><td><span class="swatch" style="background:#5C6B80"></span>#5C6B80</td><td><span class="swatch" style="background:#A6B0BE"></span>#A6B0BE</td><td>次要文字</td></tr>
+            <tr><td><code>--au-brand</code></td><td><span class="swatch" style="background:#2563EB"></span>#2563EB</td><td><span class="swatch" style="background:#2563EB"></span>#2563EB</td><td>主色 / 按钮底色</td></tr>
+            <tr><td><code>--au-brand-text</code></td><td><span class="swatch" style="background:#1D4ED8"></span>#1D4ED8</td><td><span class="swatch" style="background:#7CB0FF"></span>#7CB0FF</td><td>浅底上的品牌色文字</td></tr>
+            <tr><td><code>--au-field-border</code></td><td><span class="swatch" style="background:#8693A6"></span>#8693A6</td><td><span class="swatch" style="background:#667184"></span>#667184</td><td>输入框描边（≥3:1）</td></tr>
+            <tr><td><code>--au-radius-md</code></td><td colspan="2">16px</td><td>按钮 / 输入框圆角</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="codebar">
+        <span class="codebar__title">暗色与覆盖</span>
+        <button class="au-copy au-btn au-btn--ghost au-btn--sm" type="button" data-au-copy="#code-theme">复制代码</button>
+      </div>
+      <pre class="code" id="code-theme"><code>&lt;!-- 整页暗色 --&gt;
+&lt;html lang="zh-CN" data-aurora-theme="dark"&gt;
+
+&lt;!-- 只让某块区域是暗色 --&gt;
+&lt;div data-aurora-theme="dark"&gt;…&lt;/div&gt;
+
+&lt;!-- 换主色 --&gt;
+&lt;style&gt;:root { --au-brand: #0F766E; --au-brand-text: #0B5F58; }&lt;/style&gt;</code></pre>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Aurora UI v2.0.0 · 更新于 2026-12-25</span>
+    <span>零外部请求 · 无构建步骤 · 系统字体栈</span>
+    <code>/projects/aurora-ui/</code>
+  </footer>
+</main>
+
+<!-- 演示用对话框：放在 main 之外，打开时由 data-au-modal-open 触发 -->
+<dialog class="au-modal" id="demo-modal" aria-labelledby="demo-modal-title" aria-describedby="demo-modal-desc">
+  <div class="au-modal__head">
+    <h2 class="au-modal__title" id="demo-modal-title">删除构建缓存？</h2>
+    <button class="au-modal__close" type="button" data-au-modal-close aria-label="关闭对话框">×</button>
+  </div>
+  <div class="au-modal__body">
+    <p id="demo-modal-desc">缓存会在下次构建时重新生成，删除后首轮构建会慢几秒。</p>
+    <p>对话框内的 Tab 焦点被限制在这里；按 Esc 或点遮罩关闭，焦点回到打开它的按钮。</p>
+  </div>
+  <div class="au-modal__foot">
+    <button class="au-btn au-btn--secondary" type="button" data-au-modal-close>取消</button>
+    <button class="au-btn au-btn--danger" type="button" id="modal-confirm" data-au-modal-close>删除缓存</button>
+  </div>
+</dialog>
+
+<div class="au-toasts" id="au-toasts" role="status" aria-live="polite" aria-atomic="false" aria-label="通知"></div>
+
+<noscript>
+  <p style="max-width:960px;margin:0 auto;padding:0 16px 32px;color:#B42318">
+    这个文档页的演示需要 JavaScript。样式表本身不需要脚本，直接引用 aurora-ui.css 仍然可用。
+  </p>
+</noscript>
+
+<script src="aurora-ui.js"></script>
+<script>
+/* 文档页自己的演示逻辑：只做页面局部交互，不内联任何事件处理器 */
+(function () {
+  'use strict';
+
+  var A = window.Aurora;
+
+  /* Button：loading 期间点击被 aurora-ui.js 的捕获阶段拦截，计数不会增长 */
+  var loadBtn = document.getElementById('btn-loading');
+  var loadCount = document.getElementById('load-count');
+  var clicks = 0;
+  if (loadBtn && loadCount && A) {
+    loadBtn.addEventListener('click', function () {
+      clicks += 1;
+      loadCount.textContent = String(clicks);
+      A.loading(loadBtn, true);
+      setTimeout(function () { A.loading(loadBtn, false); }, 1200);
+    });
+  }
+
+  /* Modal：确认按钮先关闭对话框（data-au-modal-close），再弹一条提示 */
+  var confirmBtn = document.getElementById('modal-confirm');
+  if (confirmBtn && A) {
+    confirmBtn.addEventListener('click', function () {
+      A.toast('构建缓存已删除，下次构建会重新生成。', { title: '已删除', tone: 'success' });
+    });
+  }
+
+  /* Progress：点一次 +20%，到 100% 归零 */
+  var bar = document.getElementById('prog-bar');
+  var wrap = document.getElementById('prog-wrap');
+  var text = document.getElementById('prog-text');
+  var add = document.getElementById('prog-add');
+  var percent = 40;
+  if (bar && wrap && add && text) {
+    add.addEventListener('click', function () {
+      percent = percent >= 100 ? 0 : Math.min(100, percent + 20);
+      bar.style.width = percent + '%';
+      wrap.setAttribute('aria-valuenow', String(percent));
+      wrap.setAttribute('aria-valuetext', percent + '%');
+      text.textContent = percent + '%';
+    });
+  }
+})();
+</script>
+  <script src="/projects/nimbus-nav.js" defer></script>
+</body>
+</html>

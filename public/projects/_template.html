@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>子项目模板 · Nimbus 作品</title>
+<meta name="description" content="Nimbus 子项目模板：复制到 public/projects/&lt;slug&gt;/index.html 后改标题、简介与演示区。">
+<!--
+  背景：<一句话，为什么做这个页面，直接用清单里的简介>
+  页面：<区块 1> / <区块 2> / <区块 3>
+  交互：<唯一核心交互> —— 点击/输入后 <预期变化>
+  不做：<从流程 1.2 的“明确不做”抄 2–3 项>
+-->
+<script>
+/* 主题冷启动：CSS 之前读主站 cookie，没有则跟随系统，避免先浅后深闪一下 */
+(function(){try{
+  var m=document.cookie.match(/(?:^|;\s*)theme=(light|dark)/);
+  var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+  var t=m?m[1]:(d?'dark':'light');
+  var r=document.documentElement;
+  r.dataset.theme=t; r.style.colorScheme=t;
+}catch(e){}})()
+</script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#F6FAFF; --surface:#FFFFFF; --surface-2:#F0F5FC;
+  --text:#0F172A; --muted:#64748B; --border:#E2E8F0; --border-strong:#CBD5E1;
+  --brand:#2563EB; --brand-hover:#1D4ED8; --brand-text:#1D4ED8; --brand-soft:#EFF6FF; --on-brand:#FFFFFF;
+  --success:#059669; --danger:#E11D48;
+  --shadow-sm:0 1px 2px rgba(15,23,42,.05);
+  --shadow-card:0 1px 2px rgba(15,23,42,.04), 0 22px 48px -28px rgba(15,23,42,.22);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
+  --radius-sm:12px; --radius-md:16px; --radius-lg:22px; --radius-full:999px;
+}
+[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#171A1F; --surface:#1E222A; --surface-2:#262B34;
+  --text:#F5F7FA; --muted:#A6B0BE; --border:#2E343E; --border-strong:#3D444F;
+  --brand:#2563EB; --brand-hover:#3B82F6; --brand-text:#7CB0FF; --brand-soft:#1B2638; --on-brand:#FFFFFF;
+  --success:#34D399; --danger:#FB7185;
+  --shadow-card:0 4px 18px -10px rgba(0,0,0,.5);
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:var(--font); font-size:16px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,p{margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+::selection{background:var(--brand-soft); color:var(--brand-text)}
+:focus-visible{outline:2px solid var(--brand-text); outline-offset:2px; border-radius:8px}
+.wrap{max-width:960px; margin:0 auto; padding:24px 16px 56px}
+.bar{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:28px}
+.back{
+  display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px;
+  border-radius:var(--radius-md); background:var(--brand-soft); color:var(--text);
+  text-decoration:none; font-size:14px; font-weight:500;
+}
+.back:hover{color:var(--brand-text)}
+.note{font-size:14px; color:var(--muted)}
+.head{margin-bottom:24px}
+h1{font-size:28px; line-height:1.2; letter-spacing:-.01em; margin-bottom:8px}
+.lead{color:var(--muted); max-width:52ch}
+.tags{display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 0; padding:0; list-style:none}
+.tag{display:inline-block; padding:5px 9px; border-radius:8px; background:var(--brand-soft); color:var(--brand-text); font-size:12px; line-height:1; font-weight:500}
+.stage{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:24px; box-shadow:var(--shadow-card)}
+.foot{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-top:28px; color:var(--muted); font-size:13px}
+.foot code{font-size:11.5px; letter-spacing:-.01em}
+button.primary{
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+  padding:0 17px; border:0; border-radius:var(--radius-md);
+  background:var(--brand); color:var(--on-brand); font-size:14.5px; font-weight:500; line-height:1;
+}
+button.primary:hover{background:var(--brand-hover)}
+@media (max-width:640px){
+  .wrap{padding:16px 12px 44px}
+  .stage{padding:18px; border-radius:20px}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important; transition:none!important}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="bar">
+    <a class="back" href="/">← 返回作品集</a>
+    <span class="note">Nimbus · 作品</span>
+  </header>
+
+  <header class="head">
+    <h1>项目名</h1>
+    <p class="lead">项目清单里的一句话简介</p>
+    <ul class="tags"><li class="tag">标签</li></ul>
+  </header>
+
+  <section class="stage">
+    <!-- 页面主体：见流程 3.3 的区块顺序 -->
+  </section>
+
+  <footer class="foot">
+    <span>Nimbus · 作品</span>
+    <code>/projects/&lt;slug&gt;/</code>
+  </footer>
+</main>
+</body>
+</html>

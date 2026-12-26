@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nimbus
+          POSTGRES_PASSWORD: devpass
+          POSTGRES_DB: nimbus
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U nimbus" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://nimbus:devpass@127.0.0.1:5432/nimbus
+      SITE_URL: http://localhost:3000
+      SESSION_SECRET: ci-only-secret-change-me-32-bytes
+      REGISTRATION_OPEN: '1'
+      TRUST_PROXY: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level=high
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm db:migrate:prod

@@ -1,0 +1,96 @@
+import type { ShowcaseItem } from '../src/types/showcase'
+
+/**
+ * 作品唯一真源。增删作品 = 改这里 + 放 assets/showcase/<slug>/cover.jpg + pnpm images。
+ * 校验脚本 scripts/check-content.ts 会在构建前检查本文件。
+ */
+export const showcaseItems: ShowcaseItem[] = [
+  {
+    slug: 'wudao-blog',
+    title: '雾岛博客',
+    summary: '极简静态博客主题，长文阅读与留言板都在同一页。',
+    cover: '/showcase/wudao-blog/cover',
+    targetUrl: '/projects/wudao-blog/',
+    tags: ['网站', '设计', '留言'],
+    featured: true,
+    order: 1,
+    createdAt: '2026-11-18',
+  },
+  {
+    slug: 'aurora-ui',
+    title: 'Aurora UI',
+    summary: '零依赖组件库：可下载的 CSS / JS，配一套可交互文档。',
+    cover: '/showcase/aurora-ui/cover',
+    targetUrl: '/projects/aurora-ui/',
+    tags: ['开源', '组件', '可下载'],
+    featured: true,
+    order: 2,
+    createdAt: '2026-11-02',
+  },
+  {
+    slug: 'weather-card',
+    title: '天气卡片',
+    summary: '真实天气、城市搜索与定位同意流程，一张会呼吸的卡片。',
+    cover: '/showcase/weather-card/cover',
+    targetUrl: '/projects/weather-card/',
+    tags: ['实验', '实时天气', 'CSS'],
+    featured: true,
+    order: 3,
+    createdAt: '2026-10-21',
+  },
+  {
+    slug: 'lumen-player',
+    title: 'Lumen 播放器',
+    summary: '真的会出声的播放器，曲目全部 CC0 公有领域录音。',
+    cover: '/showcase/lumen-player/cover',
+    targetUrl: '/projects/lumen-player/',
+    tags: ['实验', '音乐', '可播放'],
+    featured: true,
+    order: 4,
+    createdAt: '2026-10-05',
+  },
+  {
+    slug: 'atlas-docs',
+    title: 'Atlas 文档站',
+    summary: '浏览器里的多文档 Markdown 编辑器，一键导出离线文档站。',
+    cover: '/showcase/atlas-docs/cover',
+    targetUrl: '/projects/atlas-docs/',
+    tags: ['网站', '文档', '导出'],
+    featured: true,
+    order: 5,
+    createdAt: '2026-09-19',
+  },
+  {
+    slug: 'mint-board',
+    title: 'Mint 工具面板',
+    summary: '三列看板：游客存本机，登录后跨设备同步到账号。',
+    cover: '/showcase/mint-board/cover',
+    targetUrl: '/projects/mint-board/',
+    tags: ['开源', '工具', '看板'],
+    featured: true,
+    order: 6,
+    createdAt: '2026-09-08',
+  },
+  {
+    slug: 'prism-colors',
+    title: 'Prism 配色实验室',
+    summary: '从一张图里取色板，也能用放大镜逐像素取色。',
+    cover: '/showcase/prism-colors/cover',
+    targetUrl: '/projects/prism-colors/',
+    tags: ['实验', '配色', '取色'],
+    order: 7,
+    createdAt: '2026-08-26',
+  },
+  {
+    slug: 'tide-notes',
+    title: 'Tide 笔记',
+    summary: '多条笔记自动保存：游客存本机，登录同步到账号。',
+    cover: '/showcase/tide-notes/cover',
+    targetUrl: '/projects/tide-notes/',
+    tags: ['网站', '开源', '笔记'],
+    order: 8,
+    createdAt: '2026-08-11',
+  },
+]
+
+export default showcaseItems

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Mint 工具面板 · Nimbus 作品</title>
+<meta name="description" content="给团队用的轻量内网工具与看板。">
+<!-- canonical 使用规范地址 /projects/mint-board/；旧 /index.html 会 301 到这里 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nimbus">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="Mint 工具面板 · Nimbus 作品">
+<meta property="og:description" content="给团队用的轻量内网工具与看板。">
+<meta property="og:url" content="https://nimbus.icu/projects/mint-board/">
+<meta property="og:image" content="https://nimbus.icu/og/project-mint-board.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mint 工具面板 · Nimbus 作品">
+<meta name="twitter:description" content="给团队用的轻量内网工具与看板。">
+<meta name="twitter:image" content="https://nimbus.icu/og/project-mint-board.png">
+<link rel="canonical" href="https://nimbus.icu/projects/mint-board/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"Mint 工具面板","description":"给团队用的轻量内网工具与看板。","url":"https://nimbus.icu/projects/mint-board/","image":"https://nimbus.icu/og/project-mint-board.png"}</script>
+<!--
+  背景：给团队用的轻量内网工具与看板。
+  页面：看板头 / 搜索与账号状态 / 三列（待办 · 进行中 · 已完成）/ 详情面板 / 页脚
+  交互：任务增删改（删除有内联确认与 8 秒撤销条）、Pointer Events 拖拽、列切换（移动端）、搜索过滤、排序与完成率；
+        未登录存 localStorage `nimbus:mint:tasks`，登录后走 /api/mint/tasks 并合并本机任务。
+  不做：团队共享看板（成员/邀请/权限）、附件、评论、实时协作。
+-->
+<script>
+/* 主题冷启动：读主站 cookie，没有则跟随系统，避免先浅后深闪一下 */
+(function(){try{
+  var m=document.cookie.match(/(?:^|;\s*)theme=(light|dark)/), d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches
+  var t=m?m[1]:(d?'dark':'light'), r=document.documentElement
+  r.dataset.theme=t; r.style.colorScheme=t
+}catch(e){}})()
+</script>
+<link rel="stylesheet" href="mint-board.css">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+</head>
+<body>
+<main class="wrap">
+  <header class="bar">
+    <a class="back" href="/works" data-nimbus-back>← 返回作品集</a>
+    <span class="note">Nimbus · 作品</span>
+  </header>
+
+  <header class="head">
+    <h1>Mint 工具面板</h1>
+    <p class="lead">给团队用的轻量内网工具与看板。登录后保存到账号，未登录也能在本机使用。</p>
+    <ul class="tags"><li class="tag">开源</li><li class="tag">工具</li></ul>
+  </header>
+
+  <section class="stage" aria-label="Mint 看板">
+    <div class="board-head">
+      <div class="head-copy">
+        <p class="eyebrow">MINT BOARD · 本周</p>
+        <h2 class="board-title">发布准备</h2>
+        <p class="sub" id="boardSummary">还没有任务，从下方添加第一条</p>
+        <div class="done-track">
+          <div id="doneBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0/0 已完成" aria-label="任务完成率"></div>
+        </div>
+      </div>
+      <div class="team" aria-label="4 位成员">
+        <span class="av" title="林">林</span><span class="av" title="周">周</span><span class="av" title="陈">陈</span><span class="av" title="苏">苏</span>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-field">
+        <label class="sr-only" for="taskSearch">搜索任务</label>
+        <input id="taskSearch" type="search" placeholder="搜索标题、备注或标签" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="sort-field">
+        <label for="taskSort">排序</label>
+        <select id="taskSort">
+          <option value="manual" selected>手动排序</option>
+          <option value="priority">优先级高→低</option>
+          <option value="updated">最近更新</option>
+        </select>
+      </div>
+      <div class="account">
+        <p class="account-status" id="accountStatus" data-mode="guest">未登录，保存在本机；登录后会合并到账号</p>
+        <a class="account-link" id="loginLink" href="/login?next=%2Fprojects%2Fmint-board%2F">登录</a>
+      </div>
+    </div>
+
+    <p class="board-hint" id="boardHint" hidden></p>
+    <p class="board-hint board-hint--drag" id="dragHint" hidden>搜索或非手动排序时不能拖动；切回手动排序后可移动</p>
+
+    <nav class="col-tabs" id="colTabs" aria-label="切换看板列">
+      <button type="button" class="col-tab is-active" data-status="todo" aria-pressed="true">待办 <span class="tab-count" data-count="todo">0</span></button>
+      <button type="button" class="col-tab" data-status="doing" aria-pressed="false">进行中 <span class="tab-count" data-count="doing">0</span></button>
+      <button type="button" class="col-tab" data-status="done" aria-pressed="false">已完成 <span class="tab-count" data-count="done">0</span></button>
+    </nav>
+
+    <div class="board" id="board">
+      <section class="col is-active" id="col-todo" data-status="todo" aria-labelledby="col-title-todo">
+        <div class="col-head">
+          <span class="dot dot--todo" aria-hidden="true"></span>
+          <h3 class="col-title" id="col-title-todo">待办</h3>
+          <span class="count" aria-label="待办任务数 0">0</span>
+          <button type="button" class="add-head" data-add="todo" aria-label="向待办添加任务">+ 添加任务</button>
+        </div>
+        <ul class="cards" id="cards-todo" aria-label="待办任务"></ul>
+        <form class="composer" data-compose="todo" novalidate>
+          <label class="sr-only" for="compose-todo">添加待办任务</label>
+          <input class="composer-input" id="compose-todo" type="text" maxlength="200" placeholder="添加任务，回车创建" autocomplete="off" enterkeyhint="done">
+          <button type="submit" class="composer-btn">添加</button>
+        </form>
+        <p class="composer-error" data-error="todo" role="alert" hidden></p>
+      </section>
+
+      <section class="col" id="col-doing" data-status="doing" aria-labelledby="col-title-doing">
+        <div class="col-head">
+          <span class="dot dot--doing" aria-hidden="true"></span>
+          <h3 class="col-title" id="col-title-doing">进行中</h3>
+          <span class="count" aria-label="进行中任务数 0">0</span>
+          <button type="button" class="add-head" data-add="doing" aria-label="向进行中添加任务">+ 添加任务</button>
+        </div>
+        <ul class="cards" id="cards-doing" aria-label="进行中任务"></ul>
+        <form class="composer" data-compose="doing" novalidate>
+          <label class="sr-only" for="compose-doing">添加进行中任务</label>
+          <input class="composer-input" id="compose-doing" type="text" maxlength="200" placeholder="添加任务，回车创建" autocomplete="off" enterkeyhint="done">
+          <button type="submit" class="composer-btn">添加</button>
+        </form>
+        <p class="composer-error" data-error="doing" role="alert" hidden></p>
+      </section>
+
+      <section class="col" id="col-done" data-status="done" aria-labelledby="col-title-done">
+        <div class="col-head">
+          <span class="dot dot--done" aria-hidden="true"></span>
+          <h3 class="col-title" id="col-title-done">已完成</h3>
+          <span class="count" aria-label="已完成任务数 0">0</span>
+          <button type="button" class="add-head" data-add="done" aria-label="向已完成添加任务">+ 添加任务</button>
+        </div>
+        <ul class="cards" id="cards-done" aria-label="已完成任务"></ul>
+        <form class="composer" data-compose="done" novalidate>
+          <label class="sr-only" for="compose-done">添加已完成任务</label>
+          <input class="composer-input" id="compose-done" type="text" maxlength="200" placeholder="添加任务，回车创建" autocomplete="off" enterkeyhint="done">
+          <button type="submit" class="composer-btn">添加</button>
+        </form>
+        <p class="composer-error" data-error="done" role="alert" hidden></p>
+      </section>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Nimbus · 作品</span>
+    <code>/projects/mint-board/</code>
+  </footer>
+</main>
+
+<dialog class="task-dialog" id="taskDialog" aria-modal="true" aria-labelledby="dialogTitle">
+  <form class="task-form" id="taskForm" novalidate>
+    <div class="dialog-head">
+      <h2 id="dialogTitle">任务详情</h2>
+      <button type="button" class="icon-btn" id="dialogClose" aria-label="关闭任务详情">✕</button>
+    </div>
+
+    <div class="field">
+      <label for="taskTitle">标题</label>
+      <input id="taskTitle" type="text" maxlength="200" required autocomplete="off">
+    </div>
+
+    <div class="field">
+      <label for="taskNotes">备注</label>
+      <textarea id="taskNotes" rows="4" maxlength="5000"></textarea>
+      <p class="hint-line">最多 5000 字；卡片上显示前 90 字摘要。</p>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="taskTag">标签</label>
+        <input id="taskTag" type="text" maxlength="32" placeholder="如：发布" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="taskPriority">优先级</label>
+        <select id="taskPriority">
+          <option value="low">低</option>
+          <option value="normal" selected>普通</option>
+          <option value="high">高</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="taskStatus">所在列</label>
+      <select id="taskStatus">
+        <option value="todo">待办</option>
+        <option value="doing">进行中</option>
+        <option value="done">已完成</option>
+      </select>
+      <p class="dialog-note">触屏拖拽不便时，可在这里换列；换列后该任务会排到目标列末尾。</p>
+    </div>
+
+    <div class="dialog-actions" id="dialogActions">
+      <button type="button" class="btn btn-danger" id="taskDelete">删除任务</button>
+      <div class="actions-right" id="dialogActionsNormal">
+        <button type="button" class="btn" id="dialogCancel">取消</button>
+        <button type="submit" class="btn btn-primary" id="taskSave">保存</button>
+      </div>
+      <div class="delete-confirm" id="deleteConfirm" aria-live="assertive" hidden>
+        <span class="delete-confirm-text" id="deleteConfirmText">确定删除？</span>
+        <div class="actions-right">
+          <button type="button" class="btn" id="deleteCancel">取消</button>
+          <button type="button" class="btn btn-danger" id="deleteConfirmBtn">确认删除</button>
+        </div>
+      </div>
+    </div>
+    <p class="form-error" id="dialogError" role="alert" hidden></p>
+  </form>
+</dialog>
+
+<div id="undoBar" class="undo-bar" role="status" aria-live="polite" hidden>
+  <span class="undo-text" id="undoText">已删除任务</span>
+  <button type="button" class="undo-btn" id="undoBtn">撤销</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+
+<script src="mint-board.js" defer></script>
+  <script src="/projects/nimbus-nav.js" defer></script>
+</body>
+</html>

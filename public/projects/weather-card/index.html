@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>天气卡片 · Nimbus 作品</title>
+<meta name="description" content="把天气做成一张会呼吸的小卡片：真实天气、城市搜索与克制的天气动效。">
+<!-- canonical 使用规范地址 /projects/weather-card/；旧 /index.html 会 301 到这里 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nimbus">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="天气卡片 · Nimbus 作品">
+<meta property="og:description" content="把天气做成一张会呼吸的小卡片。">
+<meta property="og:url" content="https://nimbus.icu/projects/weather-card/">
+<meta property="og:image" content="https://nimbus.icu/og/project-weather-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="天气卡片 · Nimbus 作品">
+<meta name="twitter:description" content="把天气做成一张会呼吸的小卡片。">
+<meta name="twitter:image" content="https://nimbus.icu/og/project-weather-card.png">
+<link rel="canonical" href="https://nimbus.icu/projects/weather-card/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"天气卡片","description":"把天气做成一张会呼吸的小卡片。","url":"https://nimbus.icu/projects/weather-card/","image":"https://nimbus.icu/og/project-weather-card.png"}</script>
+<!--
+  背景：把天气做成一张会呼吸的小卡片。
+  页面：标题 / 查询控件（城市搜索 + 使用我的位置） / 天气卡（地点 · 当地时间 · 温度 · 描述 · 体感 · 湿度 · 风速 · 更新时间与署名） / 页脚
+  数据：只请求本站 GET /api/weather?lat=&lon= 或 ?city=（服务器转发 Open-Meteo 查天气；坐标查询另由服务器转发 BigDataCloud 反查地名）；不直连第三方，无外部字体/图片/脚本。
+  隐私：初始不定位、不自动弹权限；点“使用我的位置”先出页面内同意面板，同意后才取一次坐标并四舍五入到 2 位小数（约 1km）；
+        本地只记城市名 nimbus:weather:city，不持久化坐标。
+  状态：空状态 / 加载骨架 / 错误（含重试）/ 真实数据；不写死任何默认天气。
+  动效：每类天气一套纯 CSS 装饰动效（只动 transform/opacity）；prefers-reduced-motion 全部停用；页面隐藏时暂停。
+-->
+<script>
+/* 主题冷启动：读主站 cookie，没有则跟随系统，避免先浅后深闪一下 */
+(function(){try{
+  var m=document.cookie.match(/(?:^|;\s*)theme=(light|dark)/), d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches
+  var t=m?m[1]:(d?'dark':'light'), r=document.documentElement
+  r.dataset.theme=t; r.style.colorScheme=t
+}catch(e){}})()
+</script>
+<link rel="stylesheet" href="./weather-card.css">
+<script src="./weather-card.js" defer></script>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+</head>
+<body>
+<main class="wrap">
+  <header class="bar">
+    <a class="back" href="/works" data-nimbus-back>← 返回作品集</a>
+    <span class="note">Nimbus · 作品</span>
+  </header>
+
+  <header class="head">
+    <h1>天气卡片</h1>
+    <p class="lead">把天气做成一张会呼吸的小卡片。</p>
+    <ul class="tags"><li class="tag">实验</li><li class="tag">实时天气</li><li class="tag">CSS</li></ul>
+  </header>
+
+  <section class="stage" aria-label="天气卡片">
+    <div class="controls">
+      <form class="picker" id="search-form" role="search" novalidate>
+        <label class="sr-only" for="city">城市名</label>
+        <input class="input" id="city" name="city" type="search" placeholder="输入城市，如「杭州」"
+               maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"
+               enterkeyhint="search" aria-describedby="hint" aria-controls="board">
+        <button class="btn btn--primary" type="submit">查询天气</button>
+      </form>
+      <button class="btn btn--ghost" type="button" id="locate-btn">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+        使用我的位置
+      </button>
+      <p class="hint" id="hint" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="board" id="board" data-state="empty">
+      <!-- 空状态：不伪造任何默认天气 -->
+      <div class="panel panel--empty" id="state-empty">
+        <p class="panel-title">选择城市或使用我的位置</p>
+        <p class="panel-text">输入城市名后回车即可查询真实天气；定位只用于这一次查询，不保存。</p>
+      </div>
+
+      <!-- 加载骨架 -->
+      <div class="panel panel--loading" id="state-loading" role="status" hidden>
+        <p class="panel-title">正在获取天气…</p>
+        <div class="skeleton" aria-hidden="true">
+          <span class="sk sk--lg"></span>
+          <span class="sk"></span>
+          <span class="sk sk--sm"></span>
+        </div>
+      </div>
+
+      <!-- 错误状态（可重试） -->
+      <div class="panel panel--error" id="state-error" role="alert" hidden>
+        <p class="panel-title" id="error-title">出错了</p>
+        <p class="panel-text" id="error-text"></p>
+        <button class="btn btn--primary panel-action" type="button" id="retry-btn">重试</button>
+      </div>
+
+      <!-- 真实数据卡片 -->
+      <article class="weather" id="card" data-wx-group="clear" data-wx-period="day" hidden>
+        <div class="sky" aria-hidden="true">
+          <!-- 卡片底光：任何天气都保持“会呼吸”的气质，各分组只换色 -->
+          <div class="breath"></div>
+          <!-- 晴 / 夜：呼吸光晕 + 日晕或月晕 + 星点 -->
+          <div class="fx fx-clear">
+            <div class="halo"></div>
+            <div class="sun"></div>
+            <div class="moon"></div>
+            <div class="stars stars--a"></div>
+            <div class="stars stars--b"></div>
+          </div>
+          <!-- 多云 / 阴：云层漂移 -->
+          <div class="fx fx-cloudy">
+            <svg class="cloud cloud--a" viewBox="0 0 160 70"><g><circle cx="50" cy="42" r="22"/><circle cx="82" cy="31" r="27"/><circle cx="112" cy="42" r="20"/><rect x="30" y="42" width="102" height="22" rx="11"/></g></svg>
+            <svg class="cloud cloud--b" viewBox="0 0 160 70"><g><circle cx="50" cy="42" r="22"/><circle cx="82" cy="31" r="27"/><circle cx="112" cy="42" r="20"/><rect x="30" y="42" width="102" height="22" rx="11"/></g></svg>
+            <svg class="cloud cloud--c" viewBox="0 0 160 70"><g><circle cx="50" cy="42" r="22"/><circle cx="82" cy="31" r="27"/><circle cx="112" cy="42" r="20"/><rect x="30" y="42" width="102" height="22" rx="11"/></g></svg>
+          </div>
+          <!-- 雨 / 阵雨：雨丝下落 -->
+          <div class="fx fx-rain"><span class="rain rain--a"></span><span class="rain rain--b"></span></div>
+          <!-- 雪 / 阵雪：雪花飘落 -->
+          <div class="fx fx-snow"><div class="snow-drift"><span class="snow snow--a"></span><span class="snow snow--b"></span></div></div>
+          <!-- 雾：雾气横移 -->
+          <div class="fx fx-fog"><span class="fog fog--a"></span><span class="fog fog--b"></span></div>
+          <!-- 雷雨：闪光 + 雨丝 -->
+          <div class="fx fx-thunder"><span class="flash"></span><span class="rain rain--a"></span><span class="rain rain--b"></span></div>
+        </div>
+
+        <div class="top">
+          <span class="city"><span id="w-city">—</span><span class="area" id="w-area" hidden></span></span>
+          <span class="time"><span class="sr-only">当地时间 </span><span id="w-time">—</span></span>
+        </div>
+
+        <div class="main">
+          <p class="temp"><span id="w-temp">—</span><span class="deg">°</span></p>
+          <div class="cond">
+            <p class="cond-main" id="w-label">—</p>
+            <p class="cond-sub" id="w-feels">体感 —</p>
+          </div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric"><span class="k">湿度</span><span class="v"><span id="w-humidity">—</span><i>%</i></span></div>
+          <span class="divider" aria-hidden="true"></span>
+          <div class="metric"><span class="k">风速</span><span class="v"><span id="w-wind">—</span><i> m/s</i></span></div>
+        </div>
+
+        <p class="meta">
+          <span id="w-updated">更新于 —</span>
+        </p>
+        <p class="meta"><a class="source" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">天气数据：Open-Meteo</a> <span class="dot" aria-hidden="true">·</span> <a class="source" href="https://www.bigdatacloud.com/" target="_blank" rel="noopener noreferrer">地名数据：BigDataCloud</a></p>
+      </article>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Nimbus · 作品</span>
+    <code>/projects/weather-card/</code>
+  </footer>
+</main>
+
+<!-- 定位同意面板：同意后才调用 geolocation；Esc = 取消 -->
+<dialog class="consent" id="consent" aria-modal="true" aria-labelledby="consent-title" aria-describedby="consent-desc">
+  <h2 class="consent-title" id="consent-title">使用你的位置？</h2>
+  <p class="consent-desc" id="consent-desc">位置只用于这一次查询：会先四舍五入到约 1 公里，然后分别发给 Open-Meteo（查天气）和 BigDataCloud（把坐标转成城市名），不保存、不写日志，只取一次坐标。</p>
+  <ul class="consent-list">
+    <li>只取一次坐标，用完即弃，不写入本地存储</li>
+    <li>坐标四舍五入到 2 位小数（约 1 公里）后再请求</li>
+    <li>不想授权也没关系，可以直接用城市搜索</li>
+  </ul>
+  <div class="consent-actions">
+    <button class="btn btn--primary" type="button" id="consent-accept">同意并定位</button>
+    <button class="btn btn--ghost" type="button" id="consent-cancel">取消</button>
+  </div>
+</dialog>
+  <script src="/projects/nimbus-nav.js" defer></script>
+</body>
+</html>

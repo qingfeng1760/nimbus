@@ -1,0 +1,88 @@
+{
+  "name": "nimbus",
+  "version": "0.1.0",
+  "description": "Nimbus —— 个人作品集站点：Next.js 15 + PostgreSQL 16，含 8 个子项目静态页",
+  "license": "MIT",
+  "author": "qingfeng1760 <qingfeng1760@126.com>",
+  "homepage": "https://nimbus.icu",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qingfeng1760/nimbus.git"
+  },
+  "bugs": {
+    "url": "https://github.com/qingfeng1760/nimbus/issues"
+  },
+  "keywords": [
+    "nextjs",
+    "portfolio",
+    "postgresql",
+    "drizzle-orm",
+    "personal-website"
+  ],
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "pnpm content:check && pnpm images:check && pnpm og:generate && next build && pnpm site:check",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:migrate:prod": "node scripts/migrate.mjs",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:reset": "tsx scripts/reset-db.ts",
+    "db:setup": "tsx scripts/setup-local.ts",
+    "images": "tsx scripts/images.ts",
+    "images:check": "tsx scripts/images.ts --check",
+    "og:generate": "tsx scripts/og.ts",
+    "content:check": "tsx scripts/check-content.ts",
+    "site:check": "node scripts/check-site-url.mjs",
+    "user:reset": "tsx scripts/user-reset.ts",
+    "user:disable": "tsx scripts/user-toggle.ts disable",
+    "user:enable": "tsx scripts/user-toggle.ts enable",
+    "analyze": "ANALYZE=true next build",
+    "test:api": "node tests/api.mjs",
+    "test:live": "node tests/live/smoke.mjs",
+    "test:live:account": "node tests/live/account.mjs",
+    "e2e:setup": "tsx scripts/reset-db.ts --seed",
+    "cleanup": "tsx scripts/cleanup.ts"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "2.2.2",
+    "@electric-sql/pglite": "0.6.4",
+    "drizzle-orm": "0.45.2",
+    "next": "15.5.31",
+    "postgres": "3.4.11",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@next/bundle-analyzer": "15.5.31",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.15.3",
+    "@types/react": "19.1.2",
+    "@types/react-dom": "19.1.2",
+    "autoprefixer": "10.4.21",
+    "dotenv": "16.6.1",
+    "drizzle-kit": "0.31.11",
+    "eslint": "8.57.1",
+    "eslint-config-next": "15.5.31",
+    "postcss": "8.5.35",
+    "sharp": "0.35.6",
+    "tailwindcss": "3.4.19",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vitest": "2.1.9"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": "8.5.35"
+    }
+  }
+}
