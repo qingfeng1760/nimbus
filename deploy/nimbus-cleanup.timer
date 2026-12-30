@@ -1,8 +1,8 @@
 [Unit]
-Description=Run Nimbus cleanup daily at 03:00
+Description=Run Nimbus cleanup every 6 hours
 
 [Timer]
-OnCalendar=*-*-* 03:00:00
+OnCalendar=*-*-* 00,06,12,18:00:00
 Persistent=true
 RandomizedDelaySec=120
 

@@ -1,0 +1,15 @@
+[Unit]
+Description=Nimbus local health probe (/healthz) with mail alert
+After=nimbus.service postgresql.service
+Wants=nimbus.service
+
+[Service]
+Type=oneshot
+User=nimbus
+Group=nimbus
+EnvironmentFile=/srv/nimbus/.env
+Environment=HEALTH_URL=http://127.0.0.1:3000/healthz
+StateDirectory=nimbus-healthcheck
+ExecStart=/srv/nimbus/deploy/nimbus-healthcheck.sh
+PrivateTmp=true
+NoNewPrivileges=true

@@ -1,0 +1,38 @@
+name: Uptime
+
+# 外部探针：每 15 分钟从 GitHub 的机器访问一次线上站点。
+# 失败（非 200 或 /healthz 不是 ok）会让这次运行标红，GitHub 会给仓库所有者发失败通知。
+# 注意：仓库连续 60 天没有提交时，GitHub 会自动暂停定时工作流。
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: GET https://nimbus.icu/healthz
+        run: |
+          set -euo pipefail
+          body="$(curl -fsS --retry 3 --retry-delay 5 --max-time 10 https://nimbus.icu/healthz)"
+          echo "$body"
+          printf '%s' "$body" | grep -q '"status":"ok"'
+          printf '%s' "$body" | grep -q '"db":"ok"'
+      - name: GET https://nimbus.icu/
+        run: |
+          set -euo pipefail
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --retry 2 --max-time 15 https://nimbus.icu/)"
+          echo "home=$code"
+          [ "$code" = "200" ]
+      - name: TLS certificate not expiring soon (< 14 days fails)
+        run: |
+          set -euo pipefail
+          end="$(echo | openssl s_client -servername nimbus.icu -connect nimbus.icu:443 2>/dev/null \
+            | openssl x509 -noout -enddate | cut -d= -f2)"
+          echo "notAfter=$end"
+          end_epoch="$(date -d "$end" +%s)"
+          now_epoch="$(date +%s)"
+          days=$(( (end_epoch - now_epoch) / 86400 ))
+          echo "days_left=$days"
+          [ "$days" -ge 14 ]

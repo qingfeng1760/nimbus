@@ -58,12 +58,15 @@ Node 端口只监听 `127.0.0.1`，不要对外暴露。
 ## 4. systemd
 
 ```bash
-sudo cp deploy/nimbus.service deploy/nimbus-cleanup.service deploy/nimbus-cleanup.timer /etc/systemd/system/
+sudo cp deploy/nimbus.service deploy/nimbus-cleanup.service deploy/nimbus-cleanup.timer \
+        deploy/nimbus-healthcheck.service deploy/nimbus-healthcheck.timer /etc/systemd/system/
+sudo install -m 755 deploy/nimbus-healthcheck.sh /srv/nimbus/deploy/
 sudo systemctl daemon-reload
-sudo systemctl enable --now nimbus nimbus-cleanup.timer
+sudo systemctl enable --now nimbus nimbus-cleanup.timer nimbus-healthcheck.timer
 ```
 
-`nimbus-cleanup.timer` 定期清理过期会话与 90 天前审计日志。
+- `nimbus-cleanup.timer` 每 6 小时清理过期会话、过期验证/重置/改邮箱令牌、24 小时前的限流记录与 90 天前审计日志。
+- `nimbus-healthcheck.timer` 每 2 分钟探测本机 `/healthz`，失败时用 Resend 发告警邮件（30 分钟内只发一封），状态文件在 `/var/lib/nimbus-healthcheck/`。
 
 ## 5. 发布
 
@@ -96,6 +99,19 @@ pg_dump -Fc "$DATABASE_URL" -f /srv/nimbus/shared/backup-$(date +%F).dump
 
 建议日备保留 7 天、周备保留 4 周，并定期做一次恢复演练。
 
+恢复演练（在服务器上，验证完就删掉临时库）：
+
+```bash
+DUMP=/srv/nimbus/shared/backups/daily/<最新>.dump
+sudo -u postgres dropdb --if-exists nimbus_restore_check
+sudo -u postgres createdb -O nimbus nimbus_restore_check
+# 关键：用应用角色的连接串恢复，否则表属主是 postgres，应用会 permission denied
+RESTORE_URL=$(node -e 'const u=new URL(process.env.DATABASE_URL);u.pathname="/nimbus_restore_check";process.stdout.write(u.toString())')
+pg_restore --dbname="$RESTORE_URL" --no-owner --no-privileges "$DUMP"
+sudo -u postgres psql -d nimbus_restore_check -Atc 'select count(*) from users'
+sudo -u postgres dropdb nimbus_restore_check
+```
+
 ## 8. 健康检查
 
 ```bash
@@ -104,6 +120,25 @@ curl -fsS https://<your-domain>/healthz
 ```
 
 `db` 字段会真实查询数据库，可用于监控。
+
+监控分两层，不要只靠一个：
+
+1. **本机自检**（能发现应用/数据库故障）：`nimbus-healthcheck.timer` 每 2 分钟跑一次，失败发邮件。
+2. **外部探针**（能发现整机/网络/DNS/证书故障）：仓库里的 `.github/workflows/uptime.yml` 每 15 分钟从 GitHub 访问，
+   检查 `/healthz` 的 `status` 与 `db`、首页 200、证书剩余天数 ≥ 14。失败会让 CI 运行标红并通知仓库所有者。
+   注意：仓库连续 60 天无提交时 GitHub 会自动暂停定时工作流。
+
+可观测性开关（已在生产开启）：
+
+```sql
+ALTER SYSTEM SET log_min_duration_statement = '200ms';   -- 慢查询写 /var/log/postgresql/
+ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements';
+-- 重启后
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+```
+
+查看最耗时的语句：`select query, calls, mean_exec_time from pg_stat_statements order by mean_exec_time desc limit 10;`
+加索引、改查询都要先看这份数据，不要凭印象优化。
 
 ## 9. 发信（Resend）
 
