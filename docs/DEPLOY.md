@@ -55,6 +55,8 @@ sudo nginx -t && sudo systemctl reload nginx
 
 Node 端口只监听 `127.0.0.1`，不要对外暴露。
 
+`deploy/nginx.conf` 里带了一组扫描器探针拦截规则（`return 444`，覆盖 `/.env`、`wp-*`、`phpmyadmin`、`geoserver`、`terraform.tfstate` 等），并把 `/favicon.ico` 跳到 `/icon.svg`。如果生产把配置拆成 `sites-enabled/nimbus` + `snippets/*.conf` 两部分，要把这组规则放进实际生效的那份，否则等于没加。
+
 ## 4. systemd
 
 ```bash
